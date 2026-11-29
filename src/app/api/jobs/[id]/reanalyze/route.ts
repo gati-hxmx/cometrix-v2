@@ -1,5 +1,7 @@
 import { getDb } from "../../../../../db/client";
 import { reanalyze } from "../../../../../lib/jobs";
+import { BUSY_MESSAGE, checkRate, clientKey } from "../../../../../lib/limits";
+import { isSameOrigin } from "../../../../../lib/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,15 @@ const MESSAGES = {
 } as const;
 
 /** 分析のコメント・集計を消して、同じ URL で取り直す（#99）。 */
-export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!isSameOrigin(req)) return Response.json({ error: { code: "forbidden" } }, { status: 403 });
+  const rate = checkRate(clientKey(req.headers));
+  if (!rate.ok) {
+    return Response.json(
+      { error: { code: "rate_limited", message: BUSY_MESSAGE } },
+      { status: 429, headers: { "retry-after": String(rate.retryAfterSec) } },
+    );
+  }
   const { id } = await ctx.params;
   if (!UUID.test(id)) {
     const error = { code: "not_found", message: MESSAGES.not_found };

@@ -73,7 +73,9 @@ LINE にしたい場合は、LINE Notify が 2025年3月に終了しているた
 
 ## 7. 公開するときの取得の上限（#49）
 
-- 連打の制限は、`x-forwarded-for` の先頭（なければ `x-real-ip`）を接続元として数えます。直接公開すると詐称できるので、必ず逆プロキシ（Caddy など）の背後に置き、そのヘッダを上書きさせてください。
+- 連打の制限は、`x-real-ip`（なければ `x-forwarded-for` の最後の値）を接続元として数えます。直接公開すると詐称できるので、必ず逆プロキシの背後に置き、nginx なら `proxy_set_header X-Real-IP $remote_addr;` で上書きさせてください（上書きしないプロキシでは `x-real-ip` を詐称できます）。
+- 書き換えの API（分析の依頼・分析し直し・共有・ログアウト・登録・退会など）は、`Origin` がこのサイトでない送信を 403 で断ります。逆プロキシの後ろで URL が変わるときは `APP_ORIGIN`（例 `https://cometrix.example`）を設定してください。
+- すべての応答に CSP・HSTS などの安全のためのヘッダーを付けます（`src/lib/security-headers.ts`）。埋め込みや画像の読み込み元を増やすときは、ここに足してください。
 - 上限は環境変数で変えられます：`MAX_PENDING_JOBS`（初期 50）・`MAX_CONCURRENT_FETCH`（初期 2）・`RATE_LIMIT_MAX`（初期 10）・`RATE_LIMIT_WINDOW_SEC`（初期 60）。
 - 登録したチャンネルの自動分析（#73）：`FOLLOW_MAX`（1人が登録できる数、初期 10）・`AUTO_DAILY_MAX`（1人あたり1日の自動分析、初期 5）・`AUTO_PER_CHECK_MAX`（1回の見回りで1チャンネルから分析する数、初期 3）・`CHANNEL_CHECK_MIN`（見回りの間隔の分、初期 30）。Twitch のチャンネルを見回るには `TWITCH_CLIENT_ID`・`TWITCH_CLIENT_SECRET` が要ります。
 

@@ -20,3 +20,14 @@ export function requestOrigin(
   const local = /^(localhost|127\.|\[?::1)/.test(host);
   return `${proto === "http" || proto === "https" ? proto : local ? "http" : "https"}://${host}`;
 }
+
+/**
+ * 書き換えの API が、このサイトの画面から送られたかを確かめる（よそのサイトからの送信を断る）。
+ * ブラウザは POST・DELETE の fetch とフォーム送信に Origin を付けるので、無いか違えば断る。
+ */
+export function isSameOrigin(req: Request): boolean {
+  // ブラウザが付ける Sec-Fetch-Site はページ側から書き換えられない。LAN の IP で開いたときなど、
+  // 外から見た URL を決めきれない場合もこれで通す
+  if (req.headers.get("sec-fetch-site") === "same-origin") return true;
+  return req.headers.get("origin") === requestOrigin(req.headers);
+}

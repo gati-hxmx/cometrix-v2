@@ -181,6 +181,7 @@ describe.skipIf(!url)("ログイン（Postgres、#7）", () => {
           method: "POST",
           headers: {
             "content-type": "application/json",
+            origin: "http://localhost:3000",
             "x-forwarded-for": `10.0.0.${Math.floor(Math.random() * 200)}`,
             ...(token ? { cookie: `cx_session=${token}` } : {}),
           },
