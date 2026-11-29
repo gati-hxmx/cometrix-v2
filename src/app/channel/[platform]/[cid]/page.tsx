@@ -217,11 +217,17 @@ export default async function ChannelPage({
                           {r.title || "（タイトルなし）"}
                         </span>
                         <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                          {r.lead}{" "}
-                          <strong style={{ color: "var(--accent-dark)" }}>{r.value}</strong>{" "}
-                          {r.unit}
+                          {/* 数と日付はそれぞれのかたまりで折り返す（途中で切らない） */}
+                          <span style={{ whiteSpace: "nowrap" }}>
+                            {r.lead}{" "}
+                            <strong style={{ color: "var(--accent-dark)" }}>{r.value}</strong>{" "}
+                            {r.unit}
+                          </span>
                           {" · "}
-                          <time dateTime={new Date(r.streamedAt * 1000).toISOString()}>
+                          <time
+                            dateTime={new Date(r.streamedAt * 1000).toISOString()}
+                            style={{ whiteSpace: "nowrap" }}
+                          >
                             {formatDay(r.streamedAt)}
                           </time>
                         </span>
