@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const button = {
   minHeight: 44,
@@ -20,6 +20,15 @@ const button = {
  */
 export function DeleteAccount({ failed = false }: { failed?: boolean }) {
   const [asking, setAsking] = useState(false);
+  const opened = useRef(false);
+  const back = useRef<HTMLButtonElement>(null);
+  const open = useRef<HTMLButtonElement>(null);
+  // 開いたら［戻る］へ、閉じたら［退会する］へフォーカスを移す（部品 4-7）
+  useEffect(() => {
+    if (asking) back.current?.focus();
+    else if (opened.current) open.current?.focus();
+    opened.current = opened.current || asking;
+  }, [asking]);
   if (!asking)
     return (
       <div>
@@ -28,7 +37,7 @@ export function DeleteAccount({ failed = false }: { failed?: boolean }) {
             ⚠ 退会できませんでした。しばらくしてからもう一度押してください。
           </p>
         )}
-        <button type="button" onClick={() => setAsking(true)} style={button}>
+        <button ref={open} type="button" onClick={() => setAsking(true)} style={button}>
           退会する
         </button>
       </div>
@@ -57,16 +66,16 @@ export function DeleteAccount({ failed = false }: { failed?: boolean }) {
         action="/api/me/delete"
         style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}
       >
-        <button type="button" onClick={() => setAsking(false)} style={button}>
+        <button ref={back} type="button" onClick={() => setAsking(false)} style={button}>
           戻る
         </button>
         <button
           type="submit"
           style={{
             ...button,
-            border: "1px solid var(--danger)",
-            background: "var(--danger)",
-            color: "var(--on-accent)",
+            // 赤の塗りは強すぎるので、白い地に赤い字と赤い枠（配色 1）
+            border: "1px solid var(--danger-line)",
+            color: "var(--danger)",
             fontWeight: 700,
           }}
         >

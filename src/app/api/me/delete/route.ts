@@ -15,12 +15,19 @@ export async function POST(req: Request) {
   if (req.headers.get("origin") !== origin)
     return Response.json({ error: { code: "forbidden" } }, { status: 403 });
   const token = readCookie(req.headers.get("cookie"), SESSION_COOKIE);
-  const user = token ? await readSession(getDb(), token).catch(() => null) : null;
+  const failed = () =>
+    new Response(null, { status: 303, headers: { location: `${origin}/me?delete=failed` } });
+  let user: Awaited<ReturnType<typeof readSession>> = null;
+  try {
+    user = token ? await readSession(getDb(), token) : null;
+  } catch {
+    return failed();
+  }
   if (!user) return new Response(null, { status: 303, headers: { location: `${origin}/me` } });
   try {
     await deleteAccount(getDb(), user.id);
   } catch {
-    return new Response(null, { status: 303, headers: { location: `${origin}/me?delete=failed` } });
+    return failed();
   }
   return new Response(null, {
     status: 303,

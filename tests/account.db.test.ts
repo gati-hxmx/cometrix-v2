@@ -78,4 +78,13 @@ describe.skipIf(!url)("退会（Postgres、#10）", () => {
     // もう一度は消えない
     expect(await deleteAccount(db, a)).toBe(false);
   });
+
+  test("users を参照する外部キーはすべて ON DELETE CASCADE（表を足したときの付け忘れを止める）", async () => {
+    const rows = await sql<{ table: string; action: string }[]>`
+      select c.conrelid::regclass::text as table, c.confdeltype as action
+      from pg_constraint c
+      where c.contype = 'f' and c.confrelid = 'users'::regclass`;
+    expect(rows.length).toBeGreaterThanOrEqual(5);
+    expect(rows.filter((r) => r.action !== "c")).toEqual([]);
+  });
 });
