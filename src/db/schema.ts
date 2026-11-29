@@ -160,10 +160,14 @@ export const channelFollows = pgTable(
   ],
 );
 
-// チャンネルごとの見回りの状態（#73）。checked_at が null なら、まだ一度も見ていない（最初は今ある配信を「見た」にするだけ）。
+// チャンネルごとの見回りの状態（#73）。
+// baselined_at が null なら、まだ今ある配信を「見た」にしていない（次に読めたときは分析せずに「見た」にするだけ）。
+// 登録する人が 0 人から 1 人になったときも null に戻す（誰も登録していなかったあいだの配信を分析しない）。
 export const channelChecks = pgTable("channel_checks", {
   channelId: text("channel_id").primaryKey(),
+  /** 最後に見回った時刻（読めなかったときも入る。次に見る時刻の計算に使う） */
   checkedAt: timestamp("checked_at", { withTimezone: true }),
+  baselinedAt: timestamp("baselined_at", { withTimezone: true }),
   /** 続けて失敗した回数。多いほど次に見るまで空ける */
   failures: integer("failures").notNull().default(0),
 });

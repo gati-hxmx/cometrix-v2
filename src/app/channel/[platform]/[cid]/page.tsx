@@ -134,7 +134,7 @@ export default async function ChannelPage({
               )}
             </div>
             {/* 登録すると新しいアーカイブを自動で分析する（#73） */}
-            {data && count > 0 && (
+            {data && count > 0 && followable(platform) && (
               <FollowButton
                 channelId={channelId}
                 initial={following}
@@ -306,4 +306,10 @@ function formatDay(sec: number): string {
     month: "2-digit",
     day: "2-digit",
   });
+}
+
+/** 登録して見回れる置き場か（Twitch は Helix の鍵が要る、#73） */
+function followable(platform: string): boolean {
+  if (platform !== "twitch") return true;
+  return Boolean(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET);
 }

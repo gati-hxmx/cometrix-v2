@@ -14,12 +14,13 @@ import {
 import { CHANNEL_ID } from "./channel-rank-db";
 import type { HistoryItem } from "./history";
 import { enqueue } from "./jobs";
+import { maxPendingJobs } from "./limits";
 
 /** 登録したチャンネルと自動分析の知らせ（#73）を DB で扱う */
 
 type Db = ReturnType<typeof connect>["db"];
 
-export type FollowResult = { ok: true } | { ok: false; code: "invalid" | "limit" };
+export type FollowResult = { ok: true } | { ok: false; code: "invalid" | "limit" | "unknown" };
 
 /** チャンネルを登録する。上限（followMax）を超えるときは limit */
 export async function follow(db: Db, userId: string, channelId: string): Promise<FollowResult> {
@@ -37,8 +38,29 @@ export async function follow(db: Db, userId: string, channelId: string): Promise
       .from(channelFollows)
       .where(eq(channelFollows.userId, userId));
     if (mine.n >= followMax()) return { ok: false, code: "limit" } as const;
+    // 分析したことのあるチャンネルだけ（存在しない ID で見回りを増やさない）
+    const known = await tx
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.status, "done"), sql`${jobs.result}->>'channelId' = ${channelId}`))
+      .limit(1);
+    if (known.length === 0) return { ok: false, code: "unknown" } as const;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`channel:${channelId}`}))`);
+    const [others] = await tx
+      .select({ n: count() })
+      .from(channelFollows)
+      .where(eq(channelFollows.channelId, channelId));
     await tx.insert(channelFollows).values({ userId, channelId }).onConflictDoNothing();
-    await tx.insert(channelChecks).values({ channelId }).onConflictDoNothing();
+    // 0 人から 1 人になったら、今ある配信を「見た」にするところからやり直す
+    // （誰も登録していなかったあいだの配信を分析しない）
+    if (others.n === 0)
+      await tx
+        .insert(channelChecks)
+        .values({ channelId })
+        .onConflictDoUpdate({
+          target: channelChecks.channelId,
+          set: { checkedAt: null, baselinedAt: null, failures: 0 },
+        });
     return { ok: true } as const;
   });
 }
@@ -142,15 +164,16 @@ export async function checkChannel(
       .set({ checkedAt: now, failures: 0 })
       .where(eq(channelChecks.channelId, channelId));
 
-  if (!state?.checkedAt) {
+  // まだ今ある配信を「見た」にしていなければ、それだけをする（読めなかった見回りは数えない）
+  if (!state?.baselinedAt) {
     const ended = listed.filter((v) => v.ended).map((v) => v.videoId);
     await markSeen(ended);
     await db
       .insert(channelChecks)
-      .values({ channelId, checkedAt: now, failures: 0 })
+      .values({ channelId, checkedAt: now, baselinedAt: now, failures: 0 })
       .onConflictDoUpdate({
         target: channelChecks.channelId,
-        set: { checkedAt: now, failures: 0 },
+        set: { checkedAt: now, baselinedAt: now, failures: 0 },
       });
     return { kind: "baseline", seen: ended.length };
   }
@@ -173,6 +196,15 @@ export async function checkChannel(
   const analyzed: string[] = [];
   let busy = false;
   for (const v of analyze) {
+    // 手で入れる分析のために、待ちの上限の半分を残す
+    const [pending] = await db
+      .select({ n: count() })
+      .from(jobs)
+      .where(inArray(jobs.status, ["queued", "running"]));
+    if (pending.n >= Math.floor(maxPendingJobs() / 2)) {
+      busy = true;
+      break;
+    }
     const res = await enqueue(db, v.url);
     if (!res.ok) {
       if (res.code === "busy") {
@@ -257,16 +289,16 @@ export async function listNotices(db: Db, userId: string, limit: number): Promis
   });
 }
 
-/** 終わった分析の知らせを「見た」にする（マイページを開いたとき） */
-export async function markNoticesRead(db: Db, userId: string, now = new Date()): Promise<void> {
+/** 見せた知らせだけを「見た」にする（マイページで「新着」の札を出したもの） */
+export async function markNoticesRead(
+  db: Db,
+  userId: string,
+  jobIds: string[],
+  now = new Date(),
+): Promise<void> {
+  if (jobIds.length === 0) return;
   await db
     .update(notices)
     .set({ readAt: now })
-    .where(
-      and(
-        eq(notices.userId, userId),
-        isNull(notices.readAt),
-        sql`exists (select 1 from ${jobs} where ${jobs.id} = ${notices.jobId} and ${jobs.status} = 'done')`,
-      ),
-    );
+    .where(and(eq(notices.userId, userId), isNull(notices.readAt), inArray(notices.jobId, jobIds)));
 }

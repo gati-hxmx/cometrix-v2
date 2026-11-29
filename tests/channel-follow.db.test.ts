@@ -27,6 +27,19 @@ const yt = (id: string, ended = true): Listed => ({
   ended,
 });
 
+const seed = (v: string, channelId: string) => ({
+  url: `https://www.youtube.com/watch?v=${v}`,
+  videoId: v,
+  status: "done" as const,
+  result: { title: "前の分析", videoId: v, channelId },
+});
+/** 見回りで入れた分析（前からある分析は数えない） */
+const autoJobs = async (db: ReturnType<typeof drizzle<typeof schema>>) =>
+  (await db.select({ videoId: jobs.videoId }).from(jobs))
+    .map((j) => j.videoId)
+    .filter((v) => v !== "seed1111111" && v !== "2000")
+    .sort();
+
 describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#73）", () => {
   const sql = postgres(url ?? "postgres://invalid", { max: 3 });
   const db = drizzle(sql, { schema });
@@ -49,9 +62,17 @@ describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#
       ])
       .returning({ id: users.id });
     [a, b] = rows.map((r) => r.id);
+    // 登録できるのは分析したことのあるチャンネルだけ
+    await db
+      .insert(jobs)
+      .values([
+        seed("seed1111111", CH),
+        { ...seed("2000", "twitch:123"), platform: "twitch" as const },
+      ]);
     process.env.FOLLOW_MAX = "";
     process.env.AUTO_DAILY_MAX = "";
     process.env.AUTO_PER_CHECK_MAX = "";
+    process.env.MAX_PENDING_JOBS = "";
   });
   afterAll(async () => {
     await sql.end();
@@ -63,6 +84,11 @@ describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#
     expect(await isFollowing(db, a, CH)).toBe(true);
     expect(await isFollowing(db, b, CH)).toBe(false);
     expect(await follow(db, a, "youtube:x")).toEqual({ ok: false, code: "invalid" });
+    // 分析したことのないチャンネルは断る
+    expect(await follow(db, a, "youtube:UCzzzzzzzzzzzzzzzzzzzzzz")).toEqual({
+      ok: false,
+      code: "unknown",
+    });
     process.env.FOLLOW_MAX = "1";
     expect(await follow(db, a, "twitch:123")).toEqual({ ok: false, code: "limit" });
     // すでに登録しているものは上限に関係なく ok
@@ -83,7 +109,7 @@ describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#
       t0,
     );
     expect(first).toEqual({ kind: "baseline", seen: 1 });
-    expect(await db.select().from(jobs)).toHaveLength(0);
+    expect(await autoJobs(db)).toEqual([]);
     // 30分たつまでは見回らない
     expect(await dueChannels(db, new Date("2026-11-29T00:10:00Z"), 5)).toEqual([]);
     const t1 = new Date("2026-11-29T00:31:00Z");
@@ -96,13 +122,12 @@ describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#
     );
     // ライブが終わった配信も新着になる。古い配信は分析しない
     expect(r.kind).toBe("checked");
-    const made = await db.select({ videoId: jobs.videoId }).from(jobs);
-    expect(made.map((j) => j.videoId).sort()).toEqual(["live1111111", "new11111111"]);
+    expect(await autoJobs(db)).toEqual(["live1111111", "new11111111"]);
     // 2人とも履歴と知らせに入る
     expect(await db.select().from(userJobs).where(eq(userJobs.userId, b))).toHaveLength(2);
     // もう一度見回っても同じ配信は入れない
     await checkChannel(db, CH, async () => [yt("new11111111")], new Date("2026-11-29T01:10:00Z"));
-    expect(await db.select().from(jobs)).toHaveLength(2);
+    expect(await autoJobs(db)).toHaveLength(2);
   });
 
   test("知らせは分析が終わってから数え、マイページを開くと消える", async () => {
@@ -117,7 +142,11 @@ describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#
     expect(await unreadCount(db, a)).toBe(1);
     expect(await unreadCount(db, b)).toBe(0);
     expect((await listNotices(db, a, 10))[0]).toMatchObject({ title: "新しい配信", unread: true });
-    await markNoticesRead(db, a);
+    // 見せたものだけを「見た」にする
+    await markNoticesRead(db, a, ["00000000-0000-0000-0000-000000000000"]);
+    expect(await unreadCount(db, a)).toBe(1);
+    const [n] = await listNotices(db, a, 10);
+    await markNoticesRead(db, a, [n.id]);
     expect(await unreadCount(db, a)).toBe(0);
   });
 
@@ -131,7 +160,7 @@ describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#
       async () => [yt("v1111111111"), yt("v2222222222")],
       new Date("2026-11-29T01:00:00Z"),
     );
-    expect(await db.select().from(jobs)).toHaveLength(2);
+    expect(await autoJobs(db)).toHaveLength(2);
     expect(await db.select().from(notices)).toHaveLength(1);
     // 日本時間の次の日はまた入る
     await checkChannel(db, CH, async () => [yt("v3333333333")], new Date("2026-11-29T15:30:00Z"));
@@ -147,5 +176,76 @@ describe.skipIf(!url)("登録したチャンネルの自動分析（Postgres、#
     expect(await dueChannels(db, new Date("2026-11-29T01:00:00Z"), 5)).toEqual([CH]);
     await db.delete(channelFollows);
     expect(await dueChannels(db, new Date("2026-11-30T00:00:00Z"), 5)).toEqual([]);
+  });
+
+  test("最初の見回りで読めなくても、次に読めたときは「見た」にするだけ（登録前の配信を分析しない）", async () => {
+    await follow(db, a, CH);
+    expect(await checkChannel(db, CH, async () => null, new Date("2026-11-29T00:00:00Z"))).toEqual({
+      kind: "failed",
+    });
+    const r = await checkChannel(
+      db,
+      CH,
+      async () => [yt("old11111111"), yt("old22222222")],
+      new Date("2026-11-29T01:00:00Z"),
+    );
+    expect(r).toEqual({ kind: "baseline", seen: 2 });
+    expect(await autoJobs(db)).toEqual([]);
+    expect(await db.select().from(notices)).toHaveLength(0);
+  });
+
+  test("登録が0人になってから別の人が登録したら、そのあいだの配信は分析しない", async () => {
+    await follow(db, a, CH);
+    await checkChannel(db, CH, async () => [yt("old11111111")], new Date("2026-11-29T00:00:00Z"));
+    await unfollow(db, a, CH);
+    await follow(db, b, CH);
+    const r = await checkChannel(
+      db,
+      CH,
+      async () => [yt("mid11111111"), yt("old11111111")],
+      new Date("2026-12-29T00:00:00Z"),
+    );
+    expect(r.kind).toBe("baseline");
+    expect(await autoJobs(db)).toEqual([]);
+    // ほかに登録している人がいるあいだの登録では、やり直さない
+    await follow(db, a, CH);
+    await checkChannel(
+      db,
+      CH,
+      async () => [yt("new11111111"), yt("mid11111111")],
+      new Date("2026-12-29T01:00:00Z"),
+    );
+    expect(await autoJobs(db)).toEqual(["new11111111"]);
+  });
+
+  test("混んでいたら（手で入れる分の半分を残す）「見た」にせず、次の見回りでまた試す", async () => {
+    await follow(db, a, CH);
+    await checkChannel(db, CH, async () => [], new Date("2026-11-29T00:00:00Z"));
+    process.env.MAX_PENDING_JOBS = "2";
+    await db
+      .insert(jobs)
+      .values({ url: "https://www.youtube.com/watch?v=queued11111", videoId: "queued11111" });
+    const r = await checkChannel(
+      db,
+      CH,
+      async () => [yt("new11111111")],
+      new Date("2026-11-29T01:00:00Z"),
+    );
+    expect(r).toEqual({ kind: "checked", analyzed: [], busy: true });
+    await db.update(jobs).set({ status: "done" }).where(eq(jobs.videoId, "queued11111"));
+    const again = await checkChannel(
+      db,
+      CH,
+      async () => [yt("new11111111")],
+      new Date("2026-11-29T02:00:00Z"),
+    );
+    expect(again.kind === "checked" && again.analyzed.length).toBe(1);
+  });
+
+  test("同じ人が同時に登録しても上限を超えない", async () => {
+    process.env.FOLLOW_MAX = "1";
+    const r = await Promise.all([follow(db, a, CH), follow(db, a, "twitch:123")]);
+    expect(r.filter((x) => x.ok)).toHaveLength(1);
+    expect(await listFollows(db, a)).toHaveLength(1);
   });
 });

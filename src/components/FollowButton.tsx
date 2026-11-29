@@ -56,6 +56,8 @@ export function FollowButton({
         error?: { message?: string };
       } | null;
       if (r.ok && typeof body?.following === "boolean") setOn(body.following);
+      else if (r.status === 401)
+        setError("ログインが切れました。ログインし直してから押してください。");
       else
         setError(
           body?.error?.message ?? "登録できませんでした。しばらくしてからもう一度押してください。",

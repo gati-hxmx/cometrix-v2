@@ -26,10 +26,11 @@ for (;;) {
       await reapStale(db);
       lastReap = Date.now();
     }
-    // 登録したチャンネルの見回り（#73）。1分に1回、時刻が来たチャンネルを3つまで
+    // 登録したチャンネルの見回り（#73）。1分に1回、時刻が来たチャンネルを1つだけ
+    // （yt-dlp が詰まっても、ふつうの分析を止めるのは 1 回 60 秒まで）
     if (Date.now() - lastChannels > 60_000) {
       lastChannels = Date.now();
-      for (const ch of await dueChannels(db, new Date(), 3)) {
+      for (const ch of await dueChannels(db, new Date(), 1)) {
         const r = await checkChannel(db, ch, lister).catch((e) => {
           console.error("channel check error", ch, e);
           return null;

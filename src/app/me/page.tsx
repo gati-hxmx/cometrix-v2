@@ -64,9 +64,10 @@ export default async function MyPage({
       listNotices(db, user.id, 50),
     ]);
     [items, total, follows] = [h, n, f];
-    fresh = new Set(notes.filter((x) => x.unread).map((x) => x.id));
-    // 見せたので「見た」にする（ヘッダーの数が消える）。失敗しても画面は出す
-    if (fresh.size > 0) await markNoticesRead(db, user.id).catch(() => {});
+    // 履歴に出ている分だけ「新着」の札を出し、それだけを「見た」にする（ヘッダーの数が減る）。失敗しても画面は出す
+    const shown = new Set(h.map((x) => x.id));
+    fresh = new Set(notes.filter((x) => x.unread && shown.has(x.id)).map((x) => x.id));
+    if (fresh.size > 0) await markNoticesRead(db, user.id, [...fresh]).catch(() => {});
   } catch {
     failed = true;
   }

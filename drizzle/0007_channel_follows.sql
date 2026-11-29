@@ -1,6 +1,7 @@
 CREATE TABLE "channel_checks" (
 	"channel_id" text PRIMARY KEY NOT NULL,
 	"checked_at" timestamp with time zone,
+	"baselined_at" timestamp with time zone,
 	"failures" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint

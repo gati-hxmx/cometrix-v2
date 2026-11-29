@@ -32,7 +32,9 @@ async function handle(req: Request, op: "follow" | "unfollow") {
           "limit",
           `登録できるのは ${followMax()} チャンネルまでです。マイページで減らせます。`,
         )
-      : fail(400, "bad_channel");
+      : r.code === "unknown"
+        ? fail(404, "unknown_channel", "分析したことのあるチャンネルだけ登録できます。")
+        : fail(400, "bad_channel");
   return Response.json({ following: true });
 }
 
