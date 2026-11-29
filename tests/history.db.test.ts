@@ -50,9 +50,11 @@ describe.skipIf(!url)("分析の履歴（Postgres、#8）", () => {
     const b = await user("b");
     const j1 = await job("aaaaaaaaaa1", "done", "一つめ");
     const j2 = await job("aaaaaaaaaa2", "running");
+    const jf = await job("aaaaaaaaaa3", "failed");
     const jb = await job("bbbbbbbbbb1", "done", "B さんだけ");
     const shared = await job("cccccccccc1", "done", "二人とも");
     await db.insert(userJobs).values([
+      { userId: a, jobId: jf, createdAt: at(0) },
       { userId: a, jobId: j1, createdAt: at(1) },
       { userId: a, jobId: j2, createdAt: at(3) },
       { userId: a, jobId: shared, createdAt: at(2) },
@@ -61,9 +63,15 @@ describe.skipIf(!url)("分析の履歴（Postgres、#8）", () => {
     ]);
 
     const mine = await listHistory(db, a, 10);
-    expect(mine.map((h) => h.id)).toEqual([j2, shared, j1]);
+    expect(mine.map((h) => h.id)).toEqual([j2, shared, j1, jf]);
     expect(mine.some((h) => h.id === jb)).toBe(false);
-    expect(await countHistory(db, a)).toBe(3);
+    expect(await countHistory(db, a)).toBe(4);
+    expect(mine[3]).toMatchObject({
+      status: "failed",
+      title: "",
+      totalComments: null,
+      videoId: "aaaaaaaaaa3",
+    });
     expect(mine[1]).toMatchObject({
       title: "二人とも",
       totalComments: 1234,

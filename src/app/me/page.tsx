@@ -96,7 +96,7 @@ export default async function MyPage({
           </form>
         </section>
         <section id="history" style={{ ...card, marginTop: 16, scrollMarginTop: 16 }}>
-          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>
+          <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>
             分析の履歴
             {total > 0 && (
               <span style={{ fontSize: 14, fontWeight: 400, color: "var(--muted)", marginLeft: 8 }}>
@@ -120,6 +120,11 @@ export default async function MyPage({
                   href="/me?all=1#history"
                   label={`ほか ${rest.toLocaleString("ja-JP")} 件`}
                 />
+              )}
+              {rest > 0 && all && (
+                <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--muted)" }}>
+                  新しい {HISTORY_MAX.toLocaleString("ja-JP")} 件を出しています。
+                </p>
               )}
             </>
           )}

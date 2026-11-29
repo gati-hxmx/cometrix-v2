@@ -53,6 +53,7 @@ export function HistoryList({
                 >
                   {it.totalComments !== null && (
                     <span>
+                      コメント{" "}
                       <strong style={{ color: "var(--accent-dark)" }}>
                         {it.totalComments.toLocaleString("ja-JP")}
                       </strong>{" "}
