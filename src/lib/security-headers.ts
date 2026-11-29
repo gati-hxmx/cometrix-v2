@@ -12,7 +12,6 @@ export function contentSecurityPolicy(dev = false): string {
       "'unsafe-inline'",
       ...(dev ? ["'unsafe-eval'"] : []),
       "https://www.youtube.com",
-      "https://s.ytimg.com",
       "https://embed.twitch.tv",
     ],
     "style-src": ["'self'", "'unsafe-inline'"],
@@ -29,7 +28,7 @@ export function contentSecurityPolicy(dev = false): string {
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    "form-action": ["'self'", "https://accounts.google.com", "https://id.twitch.tv"],
+    "form-action": ["'self'", "https://accounts.google.com"],
     "frame-ancestors": ["'none'"],
   };
   return Object.entries(directives)

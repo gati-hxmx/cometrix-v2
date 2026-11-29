@@ -3,8 +3,12 @@ import { checkRate, clientKey, resetRateLimits } from "../src/lib/limits";
 import { parseVideoUrl } from "../src/lib/youtube-url";
 
 const enqueue = vi.fn();
+const reanalyze = vi.fn();
 vi.mock("../src/db/client", () => ({ getDb: () => ({}) }));
-vi.mock("../src/lib/jobs", () => ({ enqueue: (...a: unknown[]) => enqueue(...a) }));
+vi.mock("../src/lib/jobs", () => ({
+  enqueue: (...a: unknown[]) => enqueue(...a),
+  reanalyze: (...a: unknown[]) => reanalyze(...a),
+}));
 
 const post = (ip: string, url = "https://www.youtube.com/watch?v=aaaaaaaaaaa") =>
   new Request("http://x/api/jobs", {
@@ -20,6 +24,7 @@ const post = (ip: string, url = "https://www.youtube.com/watch?v=aaaaaaaaaaa") =
 beforeEach(() => {
   resetRateLimits();
   enqueue.mockReset();
+  reanalyze.mockReset();
   vi.unstubAllEnvs();
 });
 
@@ -130,5 +135,32 @@ describe("待ち行列がいっぱいのとき", () => {
     expect(res.status).toBe(503);
     expect(res.headers.get("retry-after")).toBe("30");
     expect((await res.json()).error.message).toContain("混んでいます");
+  });
+});
+
+describe("分析し直しの API（#77）", () => {
+  const ID = "b616fa3c-6a87-4dad-9f12-1228619c5d41";
+  const ctx = { params: Promise.resolve({ id: ID }) };
+  const req = (origin: string, ip = "4.4.4.4") =>
+    new Request(`http://x/api/jobs/${ID}/reanalyze`, {
+      method: "POST",
+      headers: { origin, "x-real-ip": ip },
+    });
+
+  test("よそのサイトからは 403 で、分析し直さない", async () => {
+    const { POST } = await import("../src/app/api/jobs/[id]/reanalyze/route");
+    expect((await POST(req("https://evil.example"), ctx)).status).toBe(403);
+    expect(reanalyze).not.toHaveBeenCalled();
+  });
+
+  test("連打は 429 と Retry-After", async () => {
+    const { POST } = await import("../src/app/api/jobs/[id]/reanalyze/route");
+    reanalyze.mockResolvedValue({ ok: true, id: ID });
+    for (let i = 0; i < 10; i++)
+      expect((await POST(req("http://localhost:3000"), ctx)).status).toBe(202);
+    const res = await POST(req("http://localhost:3000"), ctx);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toMatch(/^\d+$/);
+    expect(reanalyze).toHaveBeenCalledTimes(10);
   });
 });
