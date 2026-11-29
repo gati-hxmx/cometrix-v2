@@ -126,3 +126,19 @@ export const userJobs = pgTable(
     index("user_jobs_user_created_idx").on(t.userId, t.createdAt),
   ],
 );
+
+// アカウントに保存するもの（#71）：メモ・切り抜きの範囲（分析ごと）と保存した絞り込み。
+// key はブラウザ（localStorage）と同じ名前（cometrix:memo:<分析の ID> など、src/lib/user-data.ts）。
+// value もブラウザに置いていたのと同じ文字列。読むときに各部品が形を確かめる。
+export const userData = pgTable(
+  "user_data",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);

@@ -16,6 +16,7 @@ import {
   updateClip,
 } from "../lib/clip-ranges";
 import { Toast } from "./Toast";
+import { useStored } from "./UserStore";
 
 const SAVE_MS = 500;
 const btn = {
@@ -230,7 +231,7 @@ function ClipRow({
   );
 }
 
-/** 切り抜きの範囲（始点・終点）を残して並べる（#58）。保存はブラウザ（localStorage、分析ごと）。 */
+/** 切り抜きの範囲（始点・終点）を残して並べる（#58）。保存はログインしていればアカウント、していなければブラウザ（分析ごと、#71）。 */
 export function ClipPanel({
   jobId,
   getTime,
@@ -252,7 +253,10 @@ export function ClipPanel({
   onMark: (mark: { start: number; end: number } | null) => void;
 }) {
   const [clips, setClips] = useState<Clip[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const store = useStored(clipsKey(jobId));
+  const loaded = store.loaded;
+  // 最後に読んだ・保存した中身。同じなら保存しない
+  const savedRef = useRef<string>("[]");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [pick, setPick] = useState(false);
@@ -262,32 +266,36 @@ export function ClipPanel({
   const closeRestored = useCallback(() => setRestored(false), []);
   const warned = useRef(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 分析が替わったら［元に戻す］を消す
   useEffect(() => {
-    setLoaded(false);
     setUndo(null);
-    try {
-      setClips(parseClips(localStorage.getItem(clipsKey(jobId))));
-    } catch {
-      setClips([]);
-    }
-    setLoaded(true);
   }, [jobId]);
+  useEffect(() => {
+    if (!store.loaded) return;
+    const list = parseClips(store.value);
+    savedRef.current = serializeClips(list);
+    setClips(list);
+  }, [store.loaded, store.value]);
 
   // 変更が止まってから保存する。読み込み前の空の値で上書きしない。
+  const { save } = store;
   useEffect(() => {
     if (!loaded) return;
-    const t = setTimeout(() => {
-      try {
-        if (clips.length === 0) localStorage.removeItem(clipsKey(jobId));
-        else localStorage.setItem(clipsKey(jobId), serializeClips(clips));
+    const text = serializeClips(clips);
+    if (text === savedRef.current) return;
+    const t = setTimeout(async () => {
+      const ok = await save(clips.length === 0 ? null : text);
+      if (ok) {
+        savedRef.current = text;
         warned.current = false;
-      } catch {
-        if (!warned.current) onError("範囲をこのブラウザに保存できませんでした。");
+      } else {
+        if (!warned.current)
+          onError("範囲を保存できませんでした。もう一度変えると保存し直します。");
         warned.current = true;
       }
     }, SAVE_MS);
     return () => clearTimeout(t);
-  }, [clips, loaded, jobId, onError]);
+  }, [clips, loaded, save, onError]);
 
   // グラフでなぞった範囲を、始点・終点の欄に入れる。
   const lastPicked = useRef<number | null>(null);
@@ -304,7 +312,8 @@ export function ClipPanel({
   const error = both ? rangeError(s, e) : null;
   const touched = start.trim() !== "" || end.trim() !== "";
   const badInput = (start.trim() !== "" && s === null) || (end.trim() !== "" && e === null);
-  const canAdd = both && error === null && clips.length < CLIP_MAX;
+  // 読み込みが終わるまでは足せない（読み込んだ中身で、足した分が消えないように、#71）
+  const canAdd = loaded && both && error === null && clips.length < CLIP_MAX;
 
   // 作りかけの範囲をグラフに薄く出す。
   useEffect(() => {

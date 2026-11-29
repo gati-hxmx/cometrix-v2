@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { formatStamp, insertAt, MEMO_MAX, memoKey, splitMemo } from "../lib/memo";
+import { useStored } from "./UserStore";
 
 const SAVE_MS = 500;
 const btn = {
@@ -14,7 +15,7 @@ const btn = {
   cursor: "pointer",
 } as const;
 
-/** 動画ごとのメモ（ブラウザに保存）。時刻 [m:ss] を押すとその時刻から再生する。 */
+/** 動画ごとのメモ（ログインしていればアカウント、していなければブラウザに保存、#71）。時刻 [m:ss] を押すとその時刻から再生する。 */
 export function MemoPanel({
   jobId,
   getTime,
@@ -30,35 +31,36 @@ export function MemoPanel({
   stampSignal?: number;
 }) {
   const [memo, setMemo] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const store = useStored(memoKey(jobId));
+  const loaded = store.loaded;
   const area = useRef<HTMLTextAreaElement>(null);
   const warned = useRef(false);
+  // 最後に読んだ・保存した中身。同じなら保存しない（開いただけで書き込まない）
+  const savedRef = useRef<string>("");
 
   useEffect(() => {
-    setLoaded(false);
-    try {
-      setMemo(localStorage.getItem(memoKey(jobId)) ?? "");
-    } catch {
-      setMemo("");
-    }
-    setLoaded(true);
-  }, [jobId]);
+    if (!store.loaded) return;
+    const v = store.value ?? "";
+    savedRef.current = v;
+    setMemo(v);
+  }, [store.loaded, store.value]);
 
   // 入力が止まってから保存する。読み込み前の空の値で上書きしない。
+  const { save } = store;
   useEffect(() => {
-    if (!loaded) return;
-    const t = setTimeout(() => {
-      try {
-        if (memo === "") localStorage.removeItem(memoKey(jobId));
-        else localStorage.setItem(memoKey(jobId), memo);
+    if (!loaded || memo === savedRef.current) return;
+    const t = setTimeout(async () => {
+      const ok = await save(memo === "" ? null : memo);
+      if (ok) {
+        savedRef.current = memo;
         warned.current = false;
-      } catch {
-        if (!warned.current) onError("メモをこのブラウザに保存できませんでした。");
+      } else {
+        if (!warned.current) onError("メモを保存できませんでした。もう一度書くと保存し直します。");
         warned.current = true;
       }
     }, SAVE_MS);
     return () => clearTimeout(t);
-  }, [memo, loaded, jobId, onError]);
+  }, [memo, loaded, save, onError]);
 
   /** focus: 差し込んだあとメモの欄に入るか。キーの M（#66）からは入らない（続けて ← → などを使えるように）。 */
   const stamp = (focus = true) => {
@@ -89,7 +91,13 @@ export function MemoPanel({
       className="memo-panel"
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <button type="button" style={btn} onClick={() => stamp()} aria-keyshortcuts="M">
+        <button
+          type="button"
+          style={btn}
+          onClick={() => stamp()}
+          aria-keyshortcuts="M"
+          disabled={!loaded}
+        >
           今の再生位置を差し込む
         </button>
         <span style={{ color: "var(--muted)", fontSize: 13 }}>
@@ -100,6 +108,9 @@ export function MemoPanel({
         ref={area}
         aria-label="メモ"
         value={memo}
+        // 読み込みが終わるまでは書けない（読み込んだ中身で、書いた分が消えないように、#71）
+        readOnly={!loaded}
+        aria-busy={!loaded}
         maxLength={MEMO_MAX}
         onChange={(e) => setMemo(e.target.value)}
         placeholder="気になった場面をメモできます"
