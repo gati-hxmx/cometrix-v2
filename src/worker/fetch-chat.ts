@@ -15,6 +15,8 @@ export type FetchedChat = {
   title: string;
   /** 配信したチャンネル（「youtube:UC…」「twitch:1234」）。常連と初見の比べに使う（#64）。分からなければ無し */
   channelId?: string;
+  /** チャンネル名（ランキングの見出し、#72）。分からなければ無し */
+  channelName?: string;
   /** 配信した時刻（UNIX 秒）。同じチャンネルの「前の配信」を決めるのに使う。分からなければ無し */
   streamedAt?: number;
   messages: ChatMessage[];
@@ -100,6 +102,9 @@ export function ytDlpArgs(url: string, outBase: string): string[] {
     "channel_id",
     "--print",
     "%(release_timestamp,timestamp)s",
+    // チャンネル名（#72 のランキングの見出し）。無いときは NA
+    "--print",
+    "channel",
     "-o",
     outBase,
     "--",
@@ -217,14 +222,18 @@ export function makeYtDlpFetcher(opts: YtDlpOptions = {}): ChatFetcher {
 
 export const fetchWithYtDlp: ChatFetcher = makeYtDlpFetcher();
 
-/** yt-dlp の --print の行（タイトル・長さ・チャンネル・時刻）を読む。読めないものは無しにする。 */
+/** yt-dlp の --print の行（タイトル・長さ・チャンネル・時刻・チャンネル名）を読む。読めないものは無しにする。 */
 export function parsePrinted(
   stdout: string,
-): Pick<FetchedChat, "title" | "channelId" | "streamedAt"> {
+): Pick<FetchedChat, "title" | "channelId" | "channelName" | "streamedAt"> {
   const lines = stdout.split("\n").map((l) => l.trim());
-  const out: Pick<FetchedChat, "title" | "channelId" | "streamedAt"> = { title: lines[0] ?? "" };
+  const out: Pick<FetchedChat, "title" | "channelId" | "channelName" | "streamedAt"> = {
+    title: lines[0] ?? "",
+  };
   if (/^UC[\w-]{10,40}$/.test(lines[2] ?? "")) out.channelId = `youtube:${lines[2]}`;
   const at = Number(lines[3]);
   if (/^\d{9,11}$/.test(lines[3] ?? "") && Number.isFinite(at)) out.streamedAt = at;
+  const name = (lines[4] ?? "").slice(0, 100);
+  if (name !== "" && name !== "NA") out.channelName = name;
   return out;
 }

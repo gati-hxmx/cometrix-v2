@@ -179,7 +179,13 @@ export function parseClips(body: unknown, videoId: string, lengthSec?: number): 
   return out;
 }
 
-type HelixVideo = { title?: string; user_id?: string; created_at?: string; duration?: string };
+type HelixVideo = {
+  title?: string;
+  user_id?: string;
+  user_name?: string;
+  created_at?: string;
+  duration?: string;
+};
 
 async function fetchClips(
   videoId: string,
@@ -217,6 +223,8 @@ export type TwitchInfo = {
   clips: Clip[];
   /** 配信したチャンネル（#64）。user_id が取れたときだけ */
   channelId?: string;
+  /** チャンネル名（#72） */
+  channelName?: string;
   /** 配信した時刻（UNIX 秒） */
   streamedAt?: number;
 };
@@ -273,6 +281,7 @@ export async function fetchTwitchInfo(
       ...(video?.user_id && /^\d+$/.test(video.user_id)
         ? { channelId: `twitch:${video.user_id}` }
         : {}),
+      ...(video?.user_name ? { channelName: video.user_name.slice(0, 100) } : {}),
       ...(Number.isFinite(at) ? { streamedAt: Math.floor(at / 1000) } : {}),
     };
   } catch {
@@ -326,6 +335,7 @@ export const fetchWithTwitch: ChatFetcher = async (
   return {
     title: info.title ?? `Twitch VOD ${videoId}`,
     channelId: info.channelId,
+    channelName: info.channelName,
     streamedAt: info.streamedAt,
     messages,
     clips: info.clips,

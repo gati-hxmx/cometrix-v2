@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { channelPath } from "../lib/channel-rank";
 import type { Bucket } from "../lib/chart";
 import { EMPTY_FILTER, filterParams, isFiltering } from "../lib/chat-filter";
 import { cleanClips } from "../lib/clips";
@@ -84,6 +85,8 @@ type Job = {
     totalComments: number;
     lastBucketSec?: number;
     clips?: unknown;
+    channelId?: unknown;
+    channelName?: unknown;
   } | null;
   error?: { code: string; message: string } | null;
   progress?: FetchProgress | null;
@@ -192,7 +195,7 @@ function FetchProgressBar({ progress }: { progress: FetchProgress }) {
 }
 
 /** 分析画面（docs/screens/analysis.md 案 A）。チャット一覧は #5。 */
-export function AnalysisView({ id }: { id: string }) {
+export function AnalysisView({ id, startSec = null }: { id: string; startSec?: number | null }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [toast, setToast] = useState<string | null>(null);
   // できました（4秒で消える）のお知らせ。書き出しのコピーなど（#59）。
@@ -485,6 +488,14 @@ export function AnalysisView({ id }: { id: string }) {
   }, []);
 
   const seekPeak = useCallback((sec: number) => seek(leadTarget(sec, lead)), [seek, lead]);
+
+  // ?t=秒で開いたとき（チャンネルのランキングの場面 #72）は、分析が出たら一度だけその山の少し前から再生する
+  const startedAt = useRef(false);
+  useEffect(() => {
+    if (!isDone || startSec === null || startedAt.current) return;
+    startedAt.current = true;
+    player.current?.seek(leadTarget(startSec, lead));
+  }, [isDone, startSec, lead]);
 
   // キー操作（#66）。前後の山は、今グラフに出している数の目次の山を、少し前から再生する設定（lead）込みでたどる。
   const shown = recount ? filtered : state.kind === "job" ? state.buckets : null;
@@ -794,6 +805,7 @@ export function AnalysisView({ id }: { id: string }) {
                       }
                       shareToken={shareToken === undefined ? (done.shareToken ?? null) : shareToken}
                       onShareToken={setShareToken}
+                      channelHref={channelPath(done.result.channelId)}
                       onDone={pushNote}
                       onUndoable={pushNote}
                       onError={setToast}
