@@ -11,6 +11,18 @@ test("yt-dlp の出力から、タイトル・チャンネル・配信の時刻�
   });
 });
 
+test("チャンネル名も読む（#72）。NA は無し", () => {
+  expect(
+    parsePrinted("配信\n120\nUCabcdefghijklmnopqrstuv\n1700000000\nあおいチャンネル\n"),
+  ).toEqual({
+    title: "配信",
+    channelId: "youtube:UCabcdefghijklmnopqrstuv",
+    streamedAt: 1700000000,
+    channelName: "あおいチャンネル",
+  });
+  expect(parsePrinted("配信\n120\nNA\nNA\nNA\n")).toEqual({ title: "配信" });
+});
+
 test("読めないチャンネル・時刻は無しにする", () => {
   expect(parsePrinted("配信\n120\nNA\nNA\n")).toEqual({ title: "配信" });
   expect(parsePrinted("配信\n120\n")).toEqual({ title: "配信" });

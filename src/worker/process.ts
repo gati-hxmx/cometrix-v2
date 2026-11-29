@@ -287,6 +287,8 @@ export async function runJob(db: Db, job: ClaimedJob, fetchChat: ChatFetcher) {
             title: fetched.title,
             // 常連と初見（#64）で同じチャンネルの前の配信と比べるため
             ...(fetched.channelId ? { channelId: fetched.channelId } : {}),
+            // チャンネルのランキング（#72）の見出し
+            ...(fetched.channelName ? { channelName: fetched.channelName } : {}),
             ...(fetched.streamedAt ? { streamedAt: fetched.streamedAt } : {}),
             clips: fetched.clips ?? [],
             totalComments: total,
