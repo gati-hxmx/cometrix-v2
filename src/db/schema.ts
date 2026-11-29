@@ -142,3 +142,62 @@ export const userData = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
+
+// 登録したチャンネル（#73）。新しいアーカイブが出たら自動で分析する。
+export const channelFollows = pgTable(
+  "channel_follows",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** youtube:UC… / twitch:数字（jobs.result.channelId と同じ形） */
+    channelId: text("channel_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.channelId] }),
+    index("channel_follows_channel_idx").on(t.channelId),
+  ],
+);
+
+// チャンネルごとの見回りの状態（#73）。
+// baselined_at が null なら、まだ今ある配信を「見た」にしていない（次に読めたときは分析せずに「見た」にするだけ）。
+// 登録する人が 0 人から 1 人になったときも null に戻す（誰も登録していなかったあいだの配信を分析しない）。
+export const channelChecks = pgTable("channel_checks", {
+  channelId: text("channel_id").primaryKey(),
+  /** 最後に見回った時刻（読めなかったときも入る。次に見る時刻の計算に使う） */
+  checkedAt: timestamp("checked_at", { withTimezone: true }),
+  baselinedAt: timestamp("baselined_at", { withTimezone: true }),
+  /** 続けて失敗した回数。多いほど次に見るまで空ける */
+  failures: integer("failures").notNull().default(0),
+});
+
+// 見回りで見たことのある配信（#73）。ここに無い配信だけを新着として分析する。
+export const channelVideos = pgTable(
+  "channel_videos",
+  {
+    channelId: text("channel_id").notNull(),
+    videoId: text("video_id").notNull(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.videoId] })],
+);
+
+// 自動で分析した配信の知らせ（#73）。分析が終わっていて read_at が null のものを数える。
+export const notices = pgTable(
+  "notices",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.jobId] }),
+    index("notices_user_created_idx").on(t.userId, t.createdAt),
+  ],
+);

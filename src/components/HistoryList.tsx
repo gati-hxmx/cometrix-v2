@@ -10,9 +10,12 @@ import { HistoryThumb } from "./HistoryThumb";
 export function HistoryList({
   items,
   compact = false,
+  fresh,
 }: {
   items: HistoryItem[];
   compact?: boolean;
+  /** 自動で分析が終わって、まだ見ていない分析（#73）。メタの行の頭に「新着」の札 */
+  fresh?: ReadonlySet<string>;
 }) {
   return (
     <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -51,6 +54,19 @@ export function HistoryList({
                     flexWrap: "wrap",
                   }}
                 >
+                  {fresh?.has(it.id) && (
+                    <span
+                      style={{
+                        padding: "0 8px",
+                        borderRadius: 999,
+                        background: "var(--surface-2)",
+                        color: "var(--muted)",
+                        fontWeight: 700,
+                      }}
+                    >
+                      新着
+                    </span>
+                  )}
                   {it.totalComments !== null && (
                     <span>
                       コメント{" "}
