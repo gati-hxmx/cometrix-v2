@@ -33,8 +33,15 @@
     {
       "idx": 4,
       "version": "7",
-      "when": 1795505645846,
-      "tag": "0004_auth",
+      "when": 1795498094641,
+      "tag": "0004_donation_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795933760970,
+      "tag": "0005_auth",
       "breakpoints": true
     }
   ]
