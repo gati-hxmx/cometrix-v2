@@ -14,6 +14,7 @@ import {
   saveFilter,
   undoOverwrite,
 } from "../lib/saved-filters";
+import { useStored } from "./UserStore";
 
 /** 畳んだときに出すチップの数 */
 const FOLD = 6;
@@ -38,7 +39,7 @@ const pill = {
 
 /**
  * よく使う絞り込み（#67）。今の絞り込み（ワード・ユーザー・形・グラフに重ねる言葉）に名前を付けて保存し、
- * チップで呼び出す。保存はこのブラウザ。消したときはお知らせの［元に戻す］で戻せる（部品 4-2）。
+ * チップで呼び出す。保存はログインしていればアカウント、していなければこのブラウザ（#71）。消したときはお知らせの［元に戻す］で戻せる（部品 4-2）。
  */
 export function SavedFilters({
   filter,
@@ -64,21 +65,19 @@ export function SavedFilters({
   const listRef = useRef(list);
   listRef.current = list;
 
+  const store = useStored(SAVED_KEY);
   useEffect(() => {
-    try {
-      setList(parseSaved(localStorage.getItem(SAVED_KEY)));
-    } catch {
-      setList([]);
-    }
-  }, []);
+    if (!store.loaded) return;
+    const l = parseSaved(store.value);
+    listRef.current = l;
+    setList(l);
+  }, [store.loaded, store.value]);
 
   /** 保存できたときだけ画面の一覧も変える（保存できないのに「保存しました」と出さない）。 */
-  const write = (next: Saved[]): boolean => {
-    try {
-      if (next.length === 0) localStorage.removeItem(SAVED_KEY);
-      else localStorage.setItem(SAVED_KEY, JSON.stringify(next));
-    } catch {
-      onError("絞り込みをこのブラウザに保存できませんでした。");
+  const write = async (next: Saved[]): Promise<boolean> => {
+    if (!store.loaded) return false;
+    if (!(await store.save(next.length === 0 ? null : JSON.stringify(next)))) {
+      onError("絞り込みを保存できませんでした。");
       return false;
     }
     listRef.current = next;
@@ -88,32 +87,34 @@ export function SavedFilters({
 
   // 今の絞り込みがもう保存してあるものと同じなら、保存のボタンは出さない
   const canSave = defaultName(filter, terms) !== "" && !list.some((s) => sameAs(s, filter, terms));
-  const save = () => {
+  const save = async () => {
     const r = saveFilter(list, name, filter, terms);
     if (!r.ok) {
       setError(REASON[r.reason]);
       return;
     }
-    if (!write(r.list)) return;
+    if (!(await write(r.list))) return;
     setEditing(false);
     setError(null);
     const saved = name.trim();
     const previous = r.replaced;
     if (previous) {
       // 上書きは取り返せる操作なので、［元に戻す］で前の中身に戻せるようにする（部品 4-2）
-      onUndoable(`「${saved}」を上書き保存しました。`, () =>
-        write(undoOverwrite(listRef.current, previous, r.index)),
+      onUndoable(
+        `「${saved}」を上書き保存しました。`,
+        () => void write(undoOverwrite(listRef.current, previous, r.index)),
       );
     } else onDone(`「${saved}」を保存しました。`);
   };
 
-  const remove = (target: string) => {
+  const remove = async (target: string) => {
     const r = removeSaved(list, target);
     if (!r.removed) return;
     const removed = r.removed;
-    if (!write(r.list)) return;
-    onUndoable(`「${target}」を消しました。`, () =>
-      write(restoreSaved(listRef.current, removed, r.index)),
+    if (!(await write(r.list))) return;
+    onUndoable(
+      `「${target}」を消しました。`,
+      () => void write(restoreSaved(listRef.current, removed, r.index)),
     );
   };
 

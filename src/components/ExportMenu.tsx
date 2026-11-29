@@ -7,6 +7,7 @@ import { chapterText, exportFileName, markerXml, ytDlpCommand } from "../lib/exp
 import { sharePath } from "../lib/share-url";
 import type { TocEntry } from "../lib/toc";
 import { Icon, type IconName } from "./Icon";
+import { peekStored } from "./UserStore";
 
 /**
  * 書き出しの ⋮ メニュー（#59、部品 5-9 の小さなメニュー）。あまり使わない操作なので、分析の枠の右上の ⋮ にまとめる。
@@ -331,13 +332,9 @@ function readPalette(heading: string): Palette {
   };
 }
 
-/** 「範囲」で足した切り抜きの範囲（ブラウザに保存、#58）。読めなければ空。 */
+/** 「範囲」で足した切り抜きの範囲（#58、置き場は #71 の UserStore）。読めなければ空。 */
 function readClips(jobId: string) {
-  try {
-    return parseClips(localStorage.getItem(clipsKey(jobId)));
-  } catch {
-    return [];
-  }
+  return parseClips(peekStored(clipsKey(jobId)));
 }
 
 const row = {
