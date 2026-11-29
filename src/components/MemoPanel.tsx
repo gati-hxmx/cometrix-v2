@@ -91,7 +91,13 @@ export function MemoPanel({
       className="memo-panel"
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <button type="button" style={btn} onClick={() => stamp()} aria-keyshortcuts="M">
+        <button
+          type="button"
+          style={btn}
+          onClick={() => stamp()}
+          aria-keyshortcuts="M"
+          disabled={!loaded}
+        >
           今の再生位置を差し込む
         </button>
         <span style={{ color: "var(--muted)", fontSize: 13 }}>
@@ -102,6 +108,9 @@ export function MemoPanel({
         ref={area}
         aria-label="メモ"
         value={memo}
+        // 読み込みが終わるまでは書けない（読み込んだ中身で、書いた分が消えないように、#71）
+        readOnly={!loaded}
+        aria-busy={!loaded}
         maxLength={MEMO_MAX}
         onChange={(e) => setMemo(e.target.value)}
         placeholder="気になった場面をメモできます"

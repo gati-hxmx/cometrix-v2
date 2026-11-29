@@ -44,6 +44,8 @@ export async function mergeIntoAccount(
   local: string,
 ): Promise<string> {
   return db.transaction(async (tx) => {
+    // 行がないと FOR UPDATE で押さえられないので、先に空の行を作ってから押さえる（2つの端末が同時に引き継いでも片方を落とさない）
+    await tx.insert(userData).values({ userId, key, value: "" }).onConflictDoNothing();
     const [row] = await tx
       .select({ value: userData.value })
       .from(userData)

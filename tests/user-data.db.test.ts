@@ -94,6 +94,40 @@ describe.skipIf(!url)("アカウントに保存（Postgres、#71）", () => {
     expect(await (await get(MEMO, a.token)).json()).toEqual({ value: "別の端末\n\nこのブラウザ" });
   });
 
+  test("引き継ぎ：範囲と絞り込みも合わせる。大文字の ID も同じ行", async () => {
+    const a = await login("a");
+    const CLIPS = `cometrix:clips:${J}`;
+    await put(
+      { key: CLIPS, value: JSON.stringify([{ id: "x", name: "", start: 5, end: 9 }]) },
+      a.token,
+    );
+    const res = await put(
+      {
+        key: CLIPS.toUpperCase().replace("COMETRIX:CLIPS:", "cometrix:clips:"),
+        value: JSON.stringify([{ id: "y", name: "b", start: 1, end: 2 }]),
+        merge: true,
+      },
+      a.token,
+    );
+    expect(JSON.parse((await res.json()).value).map((c: { id: string }) => c.id)).toEqual([
+      "y",
+      "x",
+    ]);
+    const SAVED = "cometrix-saved-filters";
+    const f = (name: string) => ({ name, filter: { q: [name] }, terms: [] });
+    await put({ key: SAVED, value: JSON.stringify([f("a")]) }, a.token);
+    await put({ key: SAVED, value: JSON.stringify([f("a"), f("b")]), merge: true }, a.token);
+    const saved = JSON.parse((await (await get(SAVED, a.token)).json()).value);
+    expect(saved.map((x: { name: string }) => x.name)).toEqual(["a", "b"]);
+  });
+
+  test("引き継ぎ：アカウントに何もなければブラウザの分をそのまま", async () => {
+    const a = await login("a");
+    const res = await put({ key: MEMO, value: "初めて", merge: true }, a.token);
+    expect(await res.json()).toEqual({ value: "初めて" });
+    expect(await db.select().from(userData)).toHaveLength(1);
+  });
+
   test("ログインしていない・名前が違う・大きすぎる・よそのサイトからは断る", async () => {
     const a = await login("a");
     expect((await get(MEMO)).status).toBe(401);

@@ -10,6 +10,7 @@ describe("アカウントに保存する名前（#71）", () => {
     expect(dataKind(`cometrix:memo:${J}`)).toBe("memo");
     expect(dataKind(`cometrix:clips:${J}`)).toBe("clips");
     expect(dataKind("cometrix-saved-filters")).toBe("saved");
+    expect(dataKind(`cometrix:memo:${J.toUpperCase()}`)).toBe("memo");
     for (const bad of ["", "cometrix-theme", "cometrix:memo:abc", `cometrix:memo:${J}x`, `x${J}`])
       expect(dataKind(bad)).toBeNull();
   });
@@ -23,6 +24,8 @@ describe("ブラウザの分の引き継ぎ（#71）", () => {
     expect(mergeData("memo", "同じ", "同じ")).toBe("同じ");
     expect(mergeData("memo", "前 [1:00] 後", "[1:00]")).toBe("前 [1:00] 後");
     expect(mergeData("memo", "a".repeat(19_999), "bbb").length).toBe(20_000);
+    // 絵文字の途中で切らない
+    expect(mergeData("memo", "a".repeat(19_997), "😀").endsWith("\n\n")).toBe(true);
   });
   it("範囲：両方を合わせ、同じ ID はアカウントの方。始点の順", () => {
     const a = JSON.stringify([{ id: "1", name: "アカウント", start: 50, end: 60 }]);
@@ -103,5 +106,35 @@ describe("開いたときの読み方（#71）", () => {
     const { x } = io(local, {}, true);
     expect(await loadValue(K, true, x)).toEqual({ value: "ブラウザ", where: "browser" });
     expect(local[K]).toBe("ブラウザ");
+  });
+});
+
+describe("保存の順番（#71）", () => {
+  it("前の保存が遅くても、後から出した中身が最後に届く", async () => {
+    const { queuedPut } = await import("../src/components/UserStore");
+    const arrived: string[] = [];
+    const send = (_k: string, v: string | null) =>
+      new Promise<void>((resolve) =>
+        setTimeout(
+          () => {
+            arrived.push(v ?? "");
+            resolve();
+          },
+          v === "A" ? 30 : 1,
+        ),
+      );
+    await Promise.all([queuedPut("k", "A", send), queuedPut("k", "B", send)]);
+    expect(arrived).toEqual(["A", "B"]);
+  });
+  it("失敗しても次の保存は送る", async () => {
+    const { queuedPut } = await import("../src/components/UserStore");
+    const sent: string[] = [];
+    const send = async (_k: string, v: string | null) => {
+      sent.push(v ?? "");
+      if (v === "x") throw new Error("500");
+    };
+    await expect(queuedPut("k2", "x", send)).rejects.toThrow();
+    await queuedPut("k2", "y", send);
+    expect(sent).toEqual(["x", "y"]);
   });
 });

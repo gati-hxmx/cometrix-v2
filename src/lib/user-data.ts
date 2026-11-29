@@ -10,7 +10,8 @@ import { MAX_SAVED, parseSaved, SAVED_KEY } from "./saved-filters";
  */
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const KEY = new RegExp(`^(?:cometrix:(?:memo|clips):${UUID}|${SAVED_KEY})$`);
+// 分析の ID は大文字で URL に入っても開けるので、大文字も通す
+const KEY = new RegExp(`^(?:cometrix:(?:memo|clips):${UUID}|${SAVED_KEY})$`, "i");
 
 /** 1つの中身の上限（文字数）。メモの上限 2 万字に、全角や JSON の分の余裕を持たせる */
 export const VALUE_MAX = 100_000;
@@ -20,7 +21,7 @@ export type DataKind = "memo" | "clips" | "saved";
 /** 保存してよい名前か。違えば null */
 export function dataKind(key: string): DataKind | null {
   if (!KEY.test(key)) return null;
-  if (key === SAVED_KEY) return "saved";
+  if (key.toLowerCase() === SAVED_KEY) return "saved";
   return key.startsWith("cometrix:memo:") ? "memo" : "clips";
 }
 
@@ -34,7 +35,9 @@ export function mergeData(kind: DataKind, account: string | null, local: string)
   if (account === null || account === "") return local;
   if (kind === "memo") {
     if (account === local || local.trim() === "" || account.includes(local)) return account;
-    return `${account}\n\n${local}`.slice(0, MEMO_MAX);
+    const joined = `${account}\n\n${local}`.slice(0, MEMO_MAX);
+    // 絵文字などの途中で切れたら、その半端な1文字を落とす
+    return /[\ud800-\udbff]$/.test(joined) ? joined.slice(0, -1) : joined;
   }
   if (kind === "clips") {
     const a = parseClips(account);

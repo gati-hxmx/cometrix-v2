@@ -75,7 +75,10 @@ export function SavedFilters({
 
   /** 保存できたときだけ画面の一覧も変える（保存できないのに「保存しました」と出さない）。 */
   const write = async (next: Saved[]): Promise<boolean> => {
-    if (!store.loaded) return false;
+    if (!store.loaded) {
+      onError("読み込み中です。少し待ってからもう一度押してください。");
+      return false;
+    }
     if (!(await store.save(next.length === 0 ? null : JSON.stringify(next)))) {
       onError("絞り込みを保存できませんでした。");
       return false;
@@ -88,7 +91,7 @@ export function SavedFilters({
   // 今の絞り込みがもう保存してあるものと同じなら、保存のボタンは出さない
   const canSave = defaultName(filter, terms) !== "" && !list.some((s) => sameAs(s, filter, terms));
   const save = async () => {
-    const r = saveFilter(list, name, filter, terms);
+    const r = saveFilter(listRef.current, name, filter, terms);
     if (!r.ok) {
       setError(REASON[r.reason]);
       return;
@@ -108,7 +111,7 @@ export function SavedFilters({
   };
 
   const remove = async (target: string) => {
-    const r = removeSaved(list, target);
+    const r = removeSaved(listRef.current, target);
     if (!r.removed) return;
     const removed = r.removed;
     if (!(await write(r.list))) return;

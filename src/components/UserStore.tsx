@@ -31,6 +31,23 @@ export function UserStoreProvider({
 
 export type StoreWhere = "account" | "browser";
 
+/** 名前ごとの書き込みの列。前の書き込みが終わってから次を送り、古い中身が後から上書きしないようにする */
+const queues = new Map<string, Promise<unknown>>();
+
+/** 書き込みを名前ごとの列に並べて送る（前が終わってから次）。失敗しても列は止めない */
+export function queuedPut<T>(
+  key: string,
+  value: string | null,
+  send: (k: string, v: string | null) => Promise<T>,
+): Promise<T> {
+  const run = (queues.get(key) ?? Promise.resolve()).then(() => send(key, value));
+  queues.set(
+    key,
+    run.catch(() => {}),
+  );
+  return run;
+}
+
 /** 部品のあいだで最新の中身を分け合う（書き出しが切り抜きの範囲を読むときなど） */
 const latest = new Map<string, string | null>();
 
@@ -142,7 +159,7 @@ export function useStored(key: string) {
       latest.set(key, next);
       if (where.current === "browser") return writeLocal(key, next);
       try {
-        await put(key, next);
+        await queuedPut(key, next, put);
         return true;
       } catch {
         // 届かなければ false（呼んだ部品がお知らせを出し、次の変更でもう一度保存する）。
@@ -153,5 +170,5 @@ export function useStored(key: string) {
     [key],
   );
 
-  return { value, loaded, save, where: where.current };
+  return { value, loaded, save };
 }

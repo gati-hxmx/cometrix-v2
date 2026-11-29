@@ -17,7 +17,7 @@ async function sessionUser(req: Request) {
 
 /** アカウントに保存したもの（#71）を読む。ログインしていなければ 401（ブラウザに保存する） */
 export async function GET(req: Request) {
-  const key = new URL(req.url).searchParams.get("key") ?? "";
+  const key = (new URL(req.url).searchParams.get("key") ?? "").toLowerCase();
   if (!dataKind(key)) return fail(400, "bad_key");
   const user = await sessionUser(req);
   if (!user) return fail(401, "unauthorized");
@@ -40,7 +40,8 @@ export async function PUT(req: Request) {
   } catch {
     return fail(400, "bad_body");
   }
-  const key = typeof body.key === "string" ? body.key : "";
+  // 大文字の分析の ID でも同じ行にする
+  const key = typeof body.key === "string" ? body.key.toLowerCase() : "";
   const kind = dataKind(key);
   if (!kind) return fail(400, "bad_key");
   const value = body.value;

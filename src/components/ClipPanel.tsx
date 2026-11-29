@@ -312,7 +312,8 @@ export function ClipPanel({
   const error = both ? rangeError(s, e) : null;
   const touched = start.trim() !== "" || end.trim() !== "";
   const badInput = (start.trim() !== "" && s === null) || (end.trim() !== "" && e === null);
-  const canAdd = both && error === null && clips.length < CLIP_MAX;
+  // 読み込みが終わるまでは足せない（読み込んだ中身で、足した分が消えないように、#71）
+  const canAdd = loaded && both && error === null && clips.length < CLIP_MAX;
 
   // 作りかけの範囲をグラフに薄く出す。
   useEffect(() => {
