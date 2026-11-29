@@ -88,3 +88,12 @@ LINE にしたい場合は、LINE Notify が 2025年3月に終了しているた
    - 承認済みのリダイレクト URI：`{APP_ORIGIN}/api/auth/callback`（手元は `http://localhost:3000/api/auth/callback`）
 3. できたクライアント ID と秘密を、サーバーの環境変数 `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET` に入れる（手元は `.env`。コミットしない）。手元以外で開くとき（公開・LAN の別の端末から）は `APP_ORIGIN`（例 `https://cometrix.example`）が**必須**。ないと Host から URL を作るため、nginx の後ろでは Google に登録した URI と合わずログインできない・ログアウトが断られることがある。
 4. DB のマイグレーション（`npm run db:migrate`、compose では migrate が自動で行う）で users・sessions・user_jobs の表ができる。
+
+## 9. 利用規約・プライバシー・特商法の表示（#11）
+
+公開前に、サーバーの環境変数に運営者の名前と連絡先を入れます（公開リポジトリに個人の情報を書かないため、文書には直接書きません）。入れないと各ページに「公開前に記載します」と出ます。
+
+- `OPERATOR_NAME`：運営者（販売業者・運営責任者）の名前
+- `CONTACT_EMAIL`：問い合わせ・削除の求めを受けるメールアドレス
+
+特商法の表示の価格・支払いなどの欄は、有料版（#9）を始めるときに書き足します。所在地・電話番号は「請求があったときは遅滞なく開示します」としています。

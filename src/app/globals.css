@@ -370,3 +370,71 @@ body {
     -webkit-line-clamp: 1;
   }
 }
+
+/* 利用規約などの読み物（#11）。本文は読みやすい行間、表は PC で2列・スマホで縦に積む */
+.legal p,
+.legal li {
+  line-height: 1.8;
+}
+.legal p {
+  margin: 0 0 8px;
+}
+.legal a,
+.text-link {
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.legal ul {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.legal-table {
+  margin: 0;
+}
+.legal-table > div {
+  display: grid;
+  grid-template-columns: 12em 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.legal-table dt {
+  font-weight: 700;
+}
+.legal-table dd {
+  margin: 0;
+}
+@media (max-width: 599px) {
+  .legal-table > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* 画面の一番下の小さなリンク（#11） */
+.site-footer {
+  border-top: 1px solid var(--line);
+  margin-top: 48px;
+}
+.site-footer nav {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 16px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 8px;
+}
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.site-footer a:hover {
+  text-decoration: underline;
+}

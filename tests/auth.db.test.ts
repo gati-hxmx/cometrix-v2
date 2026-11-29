@@ -67,8 +67,11 @@ describe.skipIf(!url)("ログイン（Postgres、#7）", () => {
     expect(await s.readSession(db, token)).toBeNull();
   });
 
-  async function begin(next = "/me") {
-    const res = await start.GET(new Request(`http://localhost:3000/api/auth/google?next=${next}`));
+  async function begin(next = "/me", agree = true) {
+    const q = agree ? "&agree=1" : "";
+    const res = await start.GET(
+      new Request(`http://localhost:3000/api/auth/google?next=${next}${q}`),
+    );
     expect(res.status).toBe(303);
     const loc = new URL(res.headers.get("location") ?? "");
     const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0];
@@ -136,6 +139,35 @@ describe.skipIf(!url)("ログイン（Postgres、#7）", () => {
       expect(res.headers.getSetCookie().join("\n")).not.toContain("cx_session=");
     }
     expect(await db.select().from(users)).toHaveLength(0);
+  });
+
+  test("同意なしの新規登録はアカウントを作らず、同意を求めてログインの画面へ戻す（#11）", async () => {
+    const { state, cookie } = await begin("/me", false);
+    fakeGoogle();
+    const res = await callback.GET(
+      new Request(`http://localhost:3000/api/auth/callback?code=c&state=${state}`, {
+        headers: { cookie },
+      }),
+    );
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login?error=agree&next=%2Fme");
+    const setCookie = res.headers.getSetCookie().join("\n");
+    expect(setCookie).not.toContain("cx_session=");
+    expect(setCookie).toContain("cx_oauth=; Path=/api/auth; Max-Age=0");
+    expect(await db.select().from(users)).toHaveLength(0);
+  });
+
+  test("もう登録している人は、同意の印がなくてもログインできる（#11）", async () => {
+    await s.upsertUser(db, profile);
+    const { state, cookie } = await begin("/me", false);
+    fakeGoogle();
+    const res = await callback.GET(
+      new Request(`http://localhost:3000/api/auth/callback?code=c&state=${state}`, {
+        headers: { cookie },
+      }),
+    );
+    expect(res.headers.get("location")).toBe("http://localhost:3000/me");
+    expect(res.headers.getSetCookie().join("\n")).toContain("cx_session=");
   });
 
   test("よそのサイトへの戻る先は / にする", async () => {
