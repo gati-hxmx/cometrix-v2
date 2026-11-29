@@ -3,11 +3,13 @@ import { linkJob, readSession, SESSION_COOKIE } from "../../../auth/session";
 import { getDb } from "../../../db/client";
 import { enqueue } from "../../../lib/jobs";
 import { BUSY_MESSAGE, checkRate, clientKey } from "../../../lib/limits";
+import { isSameOrigin } from "../../../lib/origin";
 import { FAILURE_MESSAGES } from "../../../worker/errors";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  if (!isSameOrigin(req)) return Response.json({ error: { code: "forbidden" } }, { status: 403 });
   const rate = checkRate(clientKey(req.headers));
   if (!rate.ok) {
     return Response.json(

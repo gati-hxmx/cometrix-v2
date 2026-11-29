@@ -20,3 +20,11 @@ export function requestOrigin(
   const local = /^(localhost|127\.|\[?::1)/.test(host);
   return `${proto === "http" || proto === "https" ? proto : local ? "http" : "https"}://${host}`;
 }
+
+/**
+ * 書き換えの API が、このサイトの画面から送られたかを確かめる（よそのサイトからの送信を断る）。
+ * ブラウザは POST・DELETE の fetch とフォーム送信に Origin を付けるので、無いか違えば断る。
+ */
+export function isSameOrigin(req: Request): boolean {
+  return req.headers.get("origin") === requestOrigin(req.headers);
+}

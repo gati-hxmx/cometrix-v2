@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "../../../../../db/client";
 import { jobs } from "../../../../../db/schema";
+import { isSameOrigin } from "../../../../../lib/origin";
 import { newShareToken } from "../../../../../lib/share-link";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * もう一度押す（［元に戻す］を含む）と、同じ鍵で共有を再開する。鍵は外から受け取らない。
  * 分析が終わっていなければ 409。
  */
-export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!isSameOrigin(req)) return Response.json({ error: { code: "forbidden" } }, { status: 403 });
   const { id } = await ctx.params;
   if (!UUID.test(id)) return Response.json({ error: { code: "not_found" } }, { status: 404 });
   const db = getDb();
@@ -34,7 +36,8 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
 }
 
 /** 共有をやめる。リンクは開けなくなる（鍵は残すので、再開すると同じリンクに戻る）。 */
-export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!isSameOrigin(req)) return Response.json({ error: { code: "forbidden" } }, { status: 403 });
   const { id } = await ctx.params;
   if (!UUID.test(id)) return Response.json({ error: { code: "not_found" } }, { status: 404 });
   const [row] = await getDb()

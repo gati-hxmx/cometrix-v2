@@ -40,8 +40,12 @@ export function resetRateLimits() {
   hits.clear();
 }
 
-/** 逆プロキシの背後にいる前提で、x-forwarded-for の先頭を接続元とする。 */
+/** 連打の制限で数える接続元。逆プロキシの背後にいる前提（#77 で詐称できない取り方に変更）。 */
 export function clientKey(headers: Headers): string {
-  const fwd = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return fwd || headers.get("x-real-ip")?.trim() || "unknown";
+  // 逆プロキシ（nginx の X-Real-IP $remote_addr）が上書きする値を先に使う。
+  // X-Forwarded-For の先頭は送り手が自由に書けるので、最後（すぐ手前のプロキシが見た接続元）を使う
+  const real = headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const fwd = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return fwd || "unknown";
 }

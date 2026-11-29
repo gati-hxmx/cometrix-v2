@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
@@ -15,8 +16,11 @@ describe.skipIf(!url)("共有リンク（Postgres）", () => {
   let page: typeof import("../src/lib/share-page");
   let client: typeof import("../src/db/client");
   const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
-  const post = (id: string) => route.POST(new Request("http://x/", { method: "POST" }), ctx(id));
-  const del = (id: string) => route.DELETE(new Request("http://x/", { method: "DELETE" }), ctx(id));
+  const origin = { origin: "http://localhost:3000" };
+  const post = (id: string) =>
+    route.POST(new Request("http://x/", { method: "POST", headers: origin }), ctx(id));
+  const del = (id: string) =>
+    route.DELETE(new Request("http://x/", { method: "DELETE", headers: origin }), ctx(id));
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
@@ -107,6 +111,20 @@ describe.skipIf(!url)("共有リンク（Postgres）", () => {
     expect(await page.loadShared(client.getDb(), token)).not.toBeNull();
   });
 
+  test("よそのサイトからの共有・共有の取り消しは 403 で、何も変わらない", async () => {
+    const a = await seed();
+    const evil = { origin: "https://evil.example" };
+    const p = await route.POST(
+      new Request("http://x/", { method: "POST", headers: evil }),
+      ctx(a.id),
+    );
+    expect(p.status).toBe(403);
+    const d = await route.DELETE(new Request("http://x/", { method: "DELETE" }), ctx(a.id));
+    expect(d.status).toBe(403);
+    const [row] = await db.select().from(jobs).where(eq(jobs.id, a.id));
+    expect(row.shareToken).toBeNull();
+  });
+
   test("やめた鍵は、ほかの分析に付け替えられない（鍵は外から受け取らない）", async () => {
     const a = await seed();
     const b = await seed();
@@ -114,7 +132,11 @@ describe.skipIf(!url)("共有リンク（Postgres）", () => {
     await del(a.id);
     // 本文に A の鍵を入れても無視され、B には別の鍵ができる
     const res = await route.POST(
-      new Request("http://x/", { method: "POST", body: JSON.stringify({ token }) }),
+      new Request("http://x/", {
+        method: "POST",
+        headers: origin,
+        body: JSON.stringify({ token }),
+      }),
       ctx(b.id),
     );
     const other = ((await res.json()) as { token: string }).token;

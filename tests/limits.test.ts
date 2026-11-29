@@ -9,7 +9,11 @@ vi.mock("../src/lib/jobs", () => ({ enqueue: (...a: unknown[]) => enqueue(...a) 
 const post = (ip: string, url = "https://www.youtube.com/watch?v=aaaaaaaaaaa") =>
   new Request("http://x/api/jobs", {
     method: "POST",
-    headers: { "x-forwarded-for": ip, "content-type": "application/json" },
+    headers: {
+      "x-real-ip": ip,
+      "content-type": "application/json",
+      origin: "http://localhost:3000",
+    },
     body: JSON.stringify({ url }),
   });
 
@@ -70,10 +74,40 @@ describe("連打の制限", () => {
     expect(checkRate("a", 3).ok).toBe(false);
   });
 
-  test("接続元は x-forwarded-for の先頭、なければ x-real-ip", () => {
-    expect(clientKey(new Headers({ "x-forwarded-for": "9.9.9.9, 10.0.0.1" }))).toBe("9.9.9.9");
-    expect(clientKey(new Headers({ "x-real-ip": "8.8.8.8" }))).toBe("8.8.8.8");
+  test("接続元は x-real-ip、なければ x-forwarded-for の最後（先頭は詐称できるので使わない）", () => {
+    expect(clientKey(new Headers({ "x-real-ip": "8.8.8.8", "x-forwarded-for": "1.1.1.1" }))).toBe(
+      "8.8.8.8",
+    );
+    expect(clientKey(new Headers({ "x-forwarded-for": "9.9.9.9, 10.0.0.1" }))).toBe("10.0.0.1");
     expect(clientKey(new Headers())).toBe("unknown");
+  });
+
+  test("先頭の x-forwarded-for を毎回変えても、制限は逃れられない", async () => {
+    const { POST } = await import("../src/app/api/jobs/route");
+    enqueue.mockResolvedValue({ ok: true, id: "j", created: true });
+    const spoof = (i: number) =>
+      new Request("http://x/api/jobs", {
+        method: "POST",
+        headers: {
+          "x-forwarded-for": `6.6.6.${i}, 3.3.3.3`,
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" }),
+      });
+    for (let i = 0; i < 10; i++) expect((await POST(spoof(i))).status).toBe(201);
+    expect((await POST(spoof(99))).status).toBe(429);
+  });
+
+  test("よそのサイトからの依頼は 403", async () => {
+    const { POST } = await import("../src/app/api/jobs/route");
+    const req = new Request("http://x/api/jobs", {
+      method: "POST",
+      headers: { origin: "https://evil.example", "content-type": "application/json" },
+      body: JSON.stringify({ url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" }),
+    });
+    expect((await POST(req)).status).toBe(403);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   test("API は 429 と Retry-After を返す", async () => {
