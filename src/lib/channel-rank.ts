@@ -36,6 +36,8 @@ export type StreamRank = {
   perMin: number;
   /** いちばん多かった30秒の数 */
   peak: number;
+  /** その配信で盛り上がった場面（いつもの何倍かの大きい順に STREAM_SCENES 個まで） */
+  scenes: { startSec: number; count: number; ratio: number }[];
 };
 
 export type SceneRank = {
@@ -50,6 +52,8 @@ export type SceneRank = {
   ratio: number;
 };
 
+/** 配信ごとの行に添える場面の数 */
+export const STREAM_SCENES = 3;
 /** 場面ごとに出す上限 */
 export const SCENE_MAX = 50;
 /** いつもの下限（30秒あたり） */
@@ -78,33 +82,39 @@ export function rankStreams(list: RankInput[]): StreamRank[] {
         total,
         perMin: round1(total / (durationSec / 60)),
         peak: s.buckets.reduce((m, b) => Math.max(m, b.count), 0),
+        scenes: scenesOf(s)
+          .slice(0, STREAM_SCENES)
+          .map(({ startSec, count, ratio }) => ({ startSec, count, ratio })),
       };
     })
     .filter((s) => s.total > 0)
     .sort((a, b) => b.perMin - a.perMin || b.streamedAt - a.streamedAt);
 }
 
+/** 1つの配信の山を、いつもの何倍かの大きい順に */
+function scenesOf(s: RankInput): SceneRank[] {
+  const durationSec = durationOf(s);
+  const filled = fillBuckets(s.buckets, durationSec - BUCKET_SECONDS);
+  const total = filled.reduce((n, b) => n + b.count, 0);
+  if (total === 0) return [];
+  const base = Math.max(total / filled.length, BASE_MIN);
+  return pickPeaks(filled)
+    .map((p) => ({
+      jobId: s.jobId,
+      title: s.title,
+      platform: s.platform,
+      videoId: s.videoId,
+      streamedAt: s.streamedAt,
+      startSec: p.startSec,
+      count: p.count,
+      ratio: round1(p.count / base),
+    }))
+    .sort((a, b) => b.ratio - a.ratio || b.count - a.count || a.startSec - b.startSec);
+}
+
 /** 場面ごとの順位。いつもの何倍かの大きい順、同じなら数の多い順、新しい順 */
 export function rankScenes(list: RankInput[], max = SCENE_MAX): SceneRank[] {
-  const out: SceneRank[] = [];
-  for (const s of list) {
-    const durationSec = durationOf(s);
-    const filled = fillBuckets(s.buckets, durationSec - BUCKET_SECONDS);
-    const total = filled.reduce((n, b) => n + b.count, 0);
-    if (total === 0) continue;
-    const base = Math.max(total / filled.length, BASE_MIN);
-    for (const p of pickPeaks(filled))
-      out.push({
-        jobId: s.jobId,
-        title: s.title,
-        platform: s.platform,
-        videoId: s.videoId,
-        streamedAt: s.streamedAt,
-        startSec: p.startSec,
-        count: p.count,
-        ratio: round1(p.count / base),
-      });
-  }
+  const out = list.flatMap(scenesOf);
   out.sort((a, b) => b.ratio - a.ratio || b.count - a.count || b.streamedAt - a.streamedAt);
   return out.slice(0, max);
 }

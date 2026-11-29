@@ -25,6 +25,8 @@ describe("配信ごとの順位（#72）", () => {
     expect(r.map((x) => x.jobId)).toEqual(["short", "long"]);
     expect(r[0]).toMatchObject({ perMin: 60, total: 600, peak: 300, durationSec: 600 });
     expect(r[1].perMin).toBe(30);
+    // 配信ごとの行に添える場面（いつもの何倍かの大きい順に3つまで）
+    expect(r[0].scenes.map((x) => x.startSec)).toEqual([0, 300]);
   });
   it("同じなら新しい配信を先に。コメントが 0 の配信は入れない", () => {
     const a = s("a", 30, { 0: 10 }, 100);
