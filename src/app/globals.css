@@ -352,3 +352,21 @@ body {
     display: none;
   }
 }
+
+/* チャンネルのランキング（#72、docs/screens/channel.md）：サムネイルはスマホ 80×45・PC 120×68。タイトルはスマホ 2 行・PC 1 行 */
+.rank-thumb {
+  width: 80px;
+  height: 45px;
+}
+.rank-title {
+  -webkit-line-clamp: 2;
+}
+@media (min-width: 1024px) {
+  .rank-thumb {
+    width: 120px;
+    height: 68px;
+  }
+  .rank-title {
+    -webkit-line-clamp: 1;
+  }
+}

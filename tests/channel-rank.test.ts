@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type RankInput, rankScenes, rankStreams } from "../src/lib/channel-rank";
+import {
+  channelPath,
+  parseStartSec,
+  type RankInput,
+  rankScenes,
+  rankStreams,
+} from "../src/lib/channel-rank";
 
 const s = (
   id: string,
@@ -25,8 +31,6 @@ describe("配信ごとの順位（#72）", () => {
     expect(r.map((x) => x.jobId)).toEqual(["short", "long"]);
     expect(r[0]).toMatchObject({ perMin: 60, total: 600, peak: 300, durationSec: 600 });
     expect(r[1].perMin).toBe(30);
-    // 配信ごとの行に添える場面（いつもの何倍かの大きい順に3つまで）
-    expect(r[0].scenes.map((x) => x.startSec)).toEqual([0, 300]);
   });
   it("同じなら新しい配信を先に。コメントが 0 の配信は入れない", () => {
     const a = s("a", 30, { 0: 10 }, 100);
@@ -69,5 +73,23 @@ describe("場面ごとの順位（#72）", () => {
       return s(`j${i}`, 2970, c);
     });
     expect(rankScenes(many, 7)).toHaveLength(7);
+  });
+});
+
+describe("画面の URL と時刻（#72）", () => {
+  it("チャンネルの ID の形のときだけ URL にする", () => {
+    expect(channelPath("youtube:UCabcdefghij12345")).toBe("/channel/youtube/UCabcdefghij12345");
+    expect(channelPath("twitch:12345")).toBe("/channel/twitch/12345");
+    expect(channelPath("youtube:../x")).toBeNull();
+    expect(channelPath("twitch:abc")).toBeNull();
+    expect(channelPath(undefined)).toBeNull();
+  });
+  it("?t= は 0〜48時間の整数だけ", () => {
+    expect(parseStartSec("0")).toBe(0);
+    expect(parseStartSec("3600")).toBe(3600);
+    expect(parseStartSec("172801")).toBeNull();
+    expect(parseStartSec("-5")).toBeNull();
+    expect(parseStartSec("1.5")).toBeNull();
+    expect(parseStartSec(["1"])).toBeNull();
   });
 });

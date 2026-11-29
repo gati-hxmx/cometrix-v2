@@ -25,6 +25,7 @@ export function ExportMenu({
   graph,
   shareToken,
   onShareToken,
+  channelHref = null,
   onDone,
   onUndoable,
   onError,
@@ -44,6 +45,8 @@ export function ExportMenu({
   /** 共有リンクの鍵（#68）。共有していなければ null */
   shareToken: string | null;
   onShareToken: (token: string | null) => void;
+  /** チャンネルのランキング（#72）の URL。チャンネルが分からない分析では null */
+  channelHref?: string | null;
   onDone: (text: string) => void;
   /** ［元に戻す］つきのお知らせ */
   onUndoable: (text: string, undo: () => Promise<boolean>) => void;
@@ -265,6 +268,15 @@ export function ExportMenu({
               note="ほかの配信と同じ時間軸でグラフを重ねる"
             />
           </a>
+          {channelHref && (
+            <a role="menuitem" href={channelHref} style={row}>
+              <RowText
+                icon="trophy"
+                text="チャンネルのランキング"
+                note="このチャンネルで分析した配信を盛り上がった順に"
+              />
+            </a>
+          )}
           <MenuButton
             icon="link"
             text="共有リンクをコピー"

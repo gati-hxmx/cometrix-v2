@@ -36,8 +36,6 @@ export type StreamRank = {
   perMin: number;
   /** いちばん多かった30秒の数 */
   peak: number;
-  /** その配信で盛り上がった場面（いつもの何倍かの大きい順に STREAM_SCENES 個まで） */
-  scenes: { startSec: number; count: number; ratio: number }[];
 };
 
 export type SceneRank = {
@@ -52,8 +50,6 @@ export type SceneRank = {
   ratio: number;
 };
 
-/** 配信ごとの行に添える場面の数 */
-export const STREAM_SCENES = 3;
 /** 場面ごとに出す上限 */
 export const SCENE_MAX = 50;
 /** いつもの下限（30秒あたり） */
@@ -82,9 +78,6 @@ export function rankStreams(list: RankInput[]): StreamRank[] {
         total,
         perMin: round1(total / (durationSec / 60)),
         peak: s.buckets.reduce((m, b) => Math.max(m, b.count), 0),
-        scenes: scenesOf(s)
-          .slice(0, STREAM_SCENES)
-          .map(({ startSec, count, ratio }) => ({ startSec, count, ratio })),
       };
     })
     .filter((s) => s.total > 0)
@@ -117,4 +110,20 @@ export function rankScenes(list: RankInput[], max = SCENE_MAX): SceneRank[] {
   const out = list.flatMap(scenesOf);
   out.sort((a, b) => b.ratio - a.ratio || b.count - a.count || b.streamedAt - a.streamedAt);
   return out.slice(0, max);
+}
+
+/** 画面の URL（/channel/youtube/UC… ・ /channel/twitch/数字）。チャンネルの ID の形でなければ null */
+export function channelPath(channelId: unknown): string | null {
+  if (typeof channelId !== "string") return null;
+  const m = /^(youtube:UC[\w-]{10,40}|twitch:\d{1,20})$/.exec(channelId);
+  if (!m) return null;
+  const [platform, id] = channelId.split(":");
+  return `/channel/${platform}/${id}`;
+}
+
+/** 分析画面の「この時刻から」（?t=秒）。0〜48時間の整数だけ受け付ける */
+export function parseStartSec(v: unknown): number | null {
+  if (typeof v !== "string" || !/^\d{1,6}$/.test(v)) return null;
+  const n = Number(v);
+  return n <= 48 * 3600 ? n : null;
 }
