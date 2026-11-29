@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "ログイン | Cometrix" };
 const ERRORS: Record<string, string> = {
   failed: "ログインできませんでした。もう一度お試しください。",
   unconfigured: "ログインは準備中です。",
-  agree: "はじめてログインするときは、利用規約とプライバシーポリシーへの同意が必要です。",
+  agree: "はじめてログインするときは、下のボタンで同意してから進んでください。",
 };
 
 /** ログインの画面（#7、docs/specs/7-google-login.md）。［Google でログイン］はリンクなので JavaScript がなくても使える */
@@ -38,8 +38,17 @@ export default async function LoginPage({
         >
           <h1 style={{ fontSize: 22, margin: "0 0 8px" }}>ログイン</h1>
           {error && configured && (
-            <p role="alert" style={{ margin: "0 0 12px", color: "var(--danger)", fontWeight: 700 }}>
-              ⚠ {error}
+            // 同意がまだなだけのときは失敗ではないので、赤ではなくふつうの太字（配色 2-1）
+            <p
+              role="alert"
+              style={{
+                margin: "0 0 12px",
+                color: sp.error === "agree" ? "var(--text)" : "var(--danger)",
+                fontWeight: 700,
+              }}
+            >
+              {sp.error === "agree" ? "" : "⚠ "}
+              {error}
             </p>
           )}
           {configured ? (

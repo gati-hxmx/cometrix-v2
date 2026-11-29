@@ -29,7 +29,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
-        {children}
+        {/* 中身が短い画面でも、一番下のリンクを画面の下端に置く（部品 5-12） */}
+        <div className="page-body">{children}</div>
         <SiteFooter />
       </body>
     </html>

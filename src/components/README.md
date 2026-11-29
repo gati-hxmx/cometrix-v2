@@ -7,3 +7,5 @@
 - `HistoryThumb`：履歴・ランキングのサムネイル。読めないときは置き場の名前の枠。`className` で大きさ、`time` で右下の時刻。
 - `Icon`：線のアイコン（[アイコン](../../docs/design/icons.md)）。絵は Lucide の形。使える名前は icons.md の一覧にあるものだけ。
 - `ExportMenu`：書き出しの ⋮ メニュー（[部品 5-9](../../docs/design/components.md#5-9-小さなメニュー)）。重ねて出す見た目は globals.css の `.menu-host`・`.menu-pop`。ほかの ⋮ もこの形で作る。
+- `LegalPage`：利用規約・プライバシーポリシー・特商法の表示の読み物の形（#11）。運営者の名前・連絡先は `operatorInfo()`（環境変数）。
+- `SiteFooter`：全部の画面の一番下のリンク（[部品 5-12](../../docs/design/components.md#5-12-画面の一番下のリンク)）。root layout で1回だけ出す。
