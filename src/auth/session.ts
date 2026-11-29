@@ -36,6 +36,16 @@ export async function upsertUser(db: Db, p: GoogleProfile): Promise<string> {
   return row.id;
 }
 
+/** その Google アカウントの利用者がもういるか（新規登録かどうか、#11） */
+export async function userExists(db: Db, googleSub: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.googleSub, googleSub))
+    .limit(1);
+  return Boolean(row);
+}
+
 /** 新しい鍵を作って保存し、Cookie に入れる鍵そのものを返す */
 export async function createSession(
   db: Db,

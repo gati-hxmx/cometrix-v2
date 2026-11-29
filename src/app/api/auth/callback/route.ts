@@ -7,7 +7,13 @@ import {
   readCookie,
   safeNext,
 } from "../../../../auth/google";
-import { createSession, SESSION_COOKIE, SESSION_DAYS, upsertUser } from "../../../../auth/session";
+import {
+  createSession,
+  SESSION_COOKIE,
+  SESSION_DAYS,
+  upsertUser,
+  userExists,
+} from "../../../../auth/session";
 import { getDb } from "../../../../db/client";
 import { requestOrigin } from "../../../../lib/origin";
 
@@ -33,7 +39,7 @@ export async function GET(req: Request) {
   const code = params.get("code");
   const state = params.get("state");
   const config = googleConfig(origin);
-  let flow: { state?: unknown; verifier?: unknown; next?: unknown } | null = null;
+  let flow: { state?: unknown; verifier?: unknown; next?: unknown; agree?: unknown } | null = null;
   try {
     const raw = readCookie(req.headers.get("cookie"), FLOW_COOKIE);
     flow = raw ? JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) : null;
@@ -54,9 +60,18 @@ export async function GET(req: Request) {
 
   const profile = await exchangeCode(config, code, flow.verifier);
   if (!profile) return fail();
+  const next = safeNext(typeof flow.next === "string" ? flow.next : null);
   let token: string;
   try {
     const db = getDb();
+    // 新規登録は、利用規約とプライバシーポリシーへの同意が要る（#11）。同意なしならアカウントを作らない
+    if (flow.agree !== true && !(await userExists(db, profile.sub))) {
+      const headers = new Headers({
+        location: `${origin}/login?error=agree&next=${encodeURIComponent(next)}`,
+      });
+      headers.append("set-cookie", clearFlow);
+      return new Response(null, { status: 303, headers });
+    }
     const userId = await upsertUser(db, profile);
     token = (await createSession(db, userId)).token;
   } catch {
@@ -64,7 +79,6 @@ export async function GET(req: Request) {
     return fail();
   }
 
-  const next = safeNext(typeof flow.next === "string" ? flow.next : null);
   const headers = new Headers({ location: `${origin}${next}` });
   headers.append("set-cookie", clearFlow);
   headers.append(

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { SiteFooter } from "../components/SiteFooter";
 import { APP_COLORS } from "../lib/app-colors";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
@@ -27,7 +28,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: 固定の文字列（ユーザー入力を含まない） */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {/* 中身が短い画面でも、一番下のリンクを画面の下端に置く（部品 5-12） */}
+        <div className="page-body">{children}</div>
+        <SiteFooter />
+      </body>
     </html>
   );
 }
