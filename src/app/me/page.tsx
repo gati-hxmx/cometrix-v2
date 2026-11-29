@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "../../auth/current";
+import { DeleteAccount } from "../../components/DeleteAccount";
 import { Header } from "../../components/Header";
 import { HistoryList } from "../../components/HistoryList";
 import { MoreRow } from "../../components/MoreRow";
@@ -49,7 +50,8 @@ export default async function MyPage({
 }) {
   const user = await currentUser();
   if (!user) redirect("/login?next=%2Fme");
-  const all = (await searchParams).all === "1";
+  const sp = await searchParams;
+  const all = sp.all === "1";
   let items: HistoryItem[] = [];
   let total = 0;
   let failed = false;
@@ -192,6 +194,11 @@ export default async function MyPage({
               )}
             </>
           )}
+        </section>
+        {/* 退会（#10）。めったに使わないので一番下に */}
+        <section style={{ ...card, marginTop: 16 }}>
+          <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>退会</h2>
+          <DeleteAccount failed={sp.delete === "failed"} />
         </section>
       </main>
     </>
