@@ -34,10 +34,11 @@ export function DeleteAccount({ failed = false }: { failed?: boolean }) {
       </div>
     );
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label="退会の確認"
       style={{
+        margin: 0,
+        minWidth: 0,
         border: "1px solid var(--danger-line)",
         background: "var(--danger-weak)",
         borderRadius: "var(--radius)",
@@ -72,6 +73,6 @@ export function DeleteAccount({ failed = false }: { failed?: boolean }) {
           退会する
         </button>
       </form>
-    </div>
+    </fieldset>
   );
 }
