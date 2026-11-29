@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { currentUser } from "../../../../auth/current";
+import { FollowButton } from "../../../../components/FollowButton";
 import { Header } from "../../../../components/Header";
 import { HistoryThumb } from "../../../../components/HistoryThumb";
 import { MoreRow } from "../../../../components/MoreRow";
 import { Segmented } from "../../../../components/Segmented";
 import { getDb } from "../../../../db/client";
+import { isFollowing } from "../../../../lib/channel-follow-db";
 import { rankScenes, rankStreams } from "../../../../lib/channel-rank";
 import { CHANNEL_ID, type ChannelData, loadChannel } from "../../../../lib/channel-rank-db";
 import { formatTime } from "../../../../lib/chart";
@@ -63,8 +66,13 @@ export default async function ChannelPage({
   };
 
   let data: ChannelData | null = null;
+  const user = await currentUser();
+  let following = false;
   try {
-    data = await loadChannel(getDb(), channelId, laugh);
+    [data, following] = await Promise.all([
+      loadChannel(getDb(), channelId, laugh),
+      user ? isFollowing(getDb(), user.id, channelId) : false,
+    ]);
   } catch {
     data = null;
   }
@@ -111,15 +119,29 @@ export default async function ChannelPage({
       <Header />
       <main style={{ maxWidth: 760, margin: "0 auto", padding: "24px 16px 32px" }}>
         <section style={card}>
-          <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>チャンネル</p>
-          <h1 style={{ fontSize: 20, margin: "2px 0 0", overflowWrap: "anywhere" }}>
-            {data?.name ? `${data.name} のランキング` : "このチャンネルのランキング"}
-          </h1>
-          {count > 0 && (
-            <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--muted)" }}>
-              分析した配信 {count.toLocaleString("ja-JP")} 本{range && ` · ${range}`}
-            </p>
-          )}
+          <div
+            style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "4px 12px" }}
+          >
+            <div style={{ flex: "1 1 0", minWidth: 0 }}>
+              <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>チャンネル</p>
+              <h1 style={{ fontSize: 20, margin: "2px 0 0", overflowWrap: "anywhere" }}>
+                {data?.name ? `${data.name} のランキング` : "このチャンネルのランキング"}
+              </h1>
+              {count > 0 && (
+                <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--muted)" }}>
+                  分析した配信 {count.toLocaleString("ja-JP")} 本{range && ` · ${range}`}
+                </p>
+              )}
+            </div>
+            {/* 登録すると新しいアーカイブを自動で分析する（#73） */}
+            {data && count > 0 && (
+              <FollowButton
+                channelId={channelId}
+                initial={following}
+                loginHref={user ? null : `/login?next=${encodeURIComponent(base)}`}
+              />
+            )}
+          </div>
           {count > 1 && (
             // 2つの切り替えをまとめて右端に（基本 4）。スマホで入らなければ折り返して右に寄せる
             <div style={{ display: "flex", marginTop: 12 }}>

@@ -1,4 +1,6 @@
 import { connect } from "../db/client";
+import { checkChannel, dueChannels } from "../lib/channel-follow-db";
+import { channelLister } from "./channel-list";
 import { type ChatFetcher, fetchWithYtDlp } from "./fetch-chat";
 import { pickInterval } from "./interval";
 import { processNext, reapStale } from "./process";
@@ -16,11 +18,25 @@ console.log("worker started");
 
 let idle = 0;
 let lastReap = 0;
+let lastChannels = 0;
+const lister = channelLister();
 for (;;) {
   try {
     if (Date.now() - lastReap > 60_000) {
       await reapStale(db);
       lastReap = Date.now();
+    }
+    // 登録したチャンネルの見回り（#73）。1分に1回、時刻が来たチャンネルを3つまで
+    if (Date.now() - lastChannels > 60_000) {
+      lastChannels = Date.now();
+      for (const ch of await dueChannels(db, new Date(), 3)) {
+        const r = await checkChannel(db, ch, lister).catch((e) => {
+          console.error("channel check error", ch, e);
+          return null;
+        });
+        if (r?.kind === "checked" && r.analyzed.length > 0)
+          console.log("channel check", ch, "queued", r.analyzed.length);
+      }
     }
     const worked = await processNext(db, fetchChat);
     idle = worked ? 0 : idle + 1;

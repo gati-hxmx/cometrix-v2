@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "../../auth/current";
 import { Header } from "../../components/Header";
 import { HistoryList } from "../../components/HistoryList";
 import { MoreRow } from "../../components/MoreRow";
 import { getDb } from "../../db/client";
+import { followMax } from "../../lib/channel-follow";
+import {
+  type FollowItem,
+  listFollows,
+  listNotices,
+  markNoticesRead,
+} from "../../lib/channel-follow-db";
+import { channelPath } from "../../lib/channel-rank";
 import {
   countHistory,
   HISTORY_MAX,
@@ -44,12 +53,20 @@ export default async function MyPage({
   let items: HistoryItem[] = [];
   let total = 0;
   let failed = false;
+  let follows: FollowItem[] = [];
+  let fresh = new Set<string>();
   try {
     const db = getDb();
-    [items, total] = await Promise.all([
+    const [h, n, f, notes] = await Promise.all([
       listHistory(db, user.id, all ? HISTORY_MAX : HISTORY_PAGE),
       countHistory(db, user.id),
+      listFollows(db, user.id),
+      listNotices(db, user.id, 50),
     ]);
+    [items, total, follows] = [h, n, f];
+    fresh = new Set(notes.filter((x) => x.unread).map((x) => x.id));
+    // 見せたので「見た」にする（ヘッダーの数が消える）。失敗しても画面は出す
+    if (fresh.size > 0) await markNoticesRead(db, user.id).catch(() => {});
   } catch {
     failed = true;
   }
@@ -95,6 +112,52 @@ export default async function MyPage({
             </button>
           </form>
         </section>
+        <section style={{ ...card, marginTop: 16 }}>
+          <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>
+            登録したチャンネル
+            <span style={{ fontSize: 14, fontWeight: 400, color: "var(--muted)", marginLeft: 8 }}>
+              {follows.length} / {followMax()}
+            </span>
+          </h2>
+          {follows.length === 0 ? (
+            <p style={{ margin: 0, color: "var(--muted)" }}>
+              まだありません。分析画面の ⋮
+              からチャンネルのランキングを開き、［登録］すると、新しいアーカイブを自動で分析して履歴に入れます。
+            </p>
+          ) : (
+            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {follows.map((f, i) => (
+                <li
+                  key={f.channelId}
+                  style={{ borderTop: i === 0 ? "none" : "1px solid var(--line)" }}
+                >
+                  <Link
+                    href={channelPath(f.channelId) ?? "/me"}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      minHeight: 44,
+                      color: "var(--text)",
+                      textDecoration: "none",
+                    }}
+                  >
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                      {f.name ??
+                        (f.channelId.startsWith("twitch:")
+                          ? "Twitch のチャンネル"
+                          : "YouTube のチャンネル")}
+                    </span>
+                    <span aria-hidden style={{ color: "var(--muted)" }}>
+                      ›
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         <section id="history" style={{ ...card, marginTop: 16, scrollMarginTop: 16 }}>
           <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>
             分析の履歴
@@ -114,7 +177,7 @@ export default async function MyPage({
             </p>
           ) : (
             <>
-              <HistoryList items={items} />
+              <HistoryList items={items} fresh={fresh} />
               {rest > 0 && !all && (
                 <MoreRow
                   href="/me?all=1#history"

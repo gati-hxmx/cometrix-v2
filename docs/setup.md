@@ -75,6 +75,7 @@ LINE にしたい場合は、LINE Notify が 2025年3月に終了しているた
 
 - 連打の制限は、`x-forwarded-for` の先頭（なければ `x-real-ip`）を接続元として数えます。直接公開すると詐称できるので、必ず逆プロキシ（Caddy など）の背後に置き、そのヘッダを上書きさせてください。
 - 上限は環境変数で変えられます：`MAX_PENDING_JOBS`（初期 50）・`MAX_CONCURRENT_FETCH`（初期 2）・`RATE_LIMIT_MAX`（初期 10）・`RATE_LIMIT_WINDOW_SEC`（初期 60）。
+- 登録したチャンネルの自動分析（#73）：`FOLLOW_MAX`（1人が登録できる数、初期 10）・`AUTO_DAILY_MAX`（1人あたり1日の自動分析、初期 5）・`AUTO_PER_CHECK_MAX`（1回の見回りで1チャンネルから分析する数、初期 3）・`CHANNEL_CHECK_MIN`（見回りの間隔の分、初期 30）。Twitch のチャンネルを見回るには `TWITCH_CLIENT_ID`・`TWITCH_CLIENT_SECRET` が要ります。
 
 ## 8. Google ログイン（#7）
 
