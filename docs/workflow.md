@@ -26,8 +26,7 @@ flowchart LR
   uireview -->|指摘あり| address
   uireview -->|指摘なし| gate
   review -->|指摘なし| gate[merge-gate]
-  gate -->|低・中リスク| release
-  gate -->|高リスク| escalate
+  gate -->|条件を満たす（高リスクも）| release
   release -->|異常| incident
   incident -->|修正 Issue| triage
   escalate -.->|人の判断| gate
@@ -50,7 +49,7 @@ flowchart LR
 | ui-review | 画面・操作が変わる PR | 作った側と別の AI | address、design、merge-gate |
 | address | 指摘が付いた | 作った側 | review（2往復まで、超えたら escalate） |
 | fix-ci | CI が失敗した | 作った側 | review（3回失敗で escalate） |
-| merge-gate | CI とレビューが通った | Claude Code | release、escalate |
+| merge-gate | CI とレビューが通った | Claude Code | release |
 | release | main にマージされた | Claude Code（実際のデプロイは GitHub Actions） | 終了、incident |
 | incident | 監視が異常を検知した・ロールバックが起きた | Claude Code | triage（修正 Issue） |
 | chore | 定期実行・triage から | Codex | ship |
