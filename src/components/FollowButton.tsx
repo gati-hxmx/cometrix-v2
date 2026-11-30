@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { track } from "../lib/track";
 
 /**
  * チャンネルの［登録］（#73）。押すたびに登録・解除が切り替わる（もう一度押せば戻る）。
@@ -55,8 +56,10 @@ export function FollowButton({
         following?: boolean;
         error?: { message?: string };
       } | null;
-      if (r.ok && typeof body?.following === "boolean") setOn(body.following);
-      else if (r.status === 401)
+      if (r.ok && typeof body?.following === "boolean") {
+        if (body.following) track("follow");
+        setOn(body.following);
+      } else if (r.status === 401)
         setError("ログインが切れました。ログインし直してから押してください。");
       else
         setError(

@@ -18,6 +18,7 @@ import {
   videoSecAt,
 } from "../lib/compare";
 import { type FetchProgress, progressLabel } from "../lib/progress";
+import { track } from "../lib/track";
 import { parseVideoUrl } from "../lib/youtube-url";
 import { CompareChart, type CompareLine } from "./CompareChart";
 import { Icon } from "./Icon";
@@ -715,6 +716,7 @@ function AddStream({
         error?: { message?: string };
       } | null;
       if (res.ok && body?.id) {
+        track("compare_add");
         onAdd(body.id);
         setValue("");
       } else onError(body?.error?.message ?? "配信を足せませんでした。もう一度お試しください。");

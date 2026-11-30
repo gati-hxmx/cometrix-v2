@@ -6,6 +6,7 @@ import { clipsKey, parseClips } from "../lib/clip-ranges";
 import { chapterText, exportFileName, markerXml, ytDlpCommand } from "../lib/export";
 import { sharePath } from "../lib/share-url";
 import type { TocEntry } from "../lib/toc";
+import { track } from "../lib/track";
 import { Icon, type IconName } from "./Icon";
 import { peekStored } from "./UserStore";
 
@@ -123,6 +124,7 @@ export function ExportMenu({
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = exportFileName(title, "xml");
+    track("export_xml");
     document.body.append(a);
     a.click();
     a.remove();
@@ -157,6 +159,7 @@ export function ExportMenu({
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      track("export_png");
       onDone("グラフを画像で保存しました。");
     }, "image/png");
   };
@@ -168,6 +171,7 @@ export function ExportMenu({
       const res = await fetch(`/api/jobs/${jobId}/share`, { method: "POST" });
       if (!res.ok) throw new Error();
       const { token } = (await res.json()) as { token: string };
+      track("share_create");
       onShareToken(token);
       return new URL(sharePath(token), window.location.origin).toString();
     };
@@ -305,7 +309,10 @@ export function ExportMenu({
             text="目次をチャプター文でコピー"
             note="YouTube の説明欄に貼れる形"
             disabledNote={chapters ? null : "盛り上がりが2つ以上あると使えます"}
-            onClick={() => copy(chapters, "チャプター文をコピーしました。")}
+            onClick={() => {
+              track("export_chapters");
+              void copy(chapters, "チャプター文をコピーしました。");
+            }}
           />
           <MenuButton
             icon="copy"

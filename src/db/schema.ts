@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  date,
   index,
   integer,
   jsonb,
@@ -200,4 +201,15 @@ export const notices = pgTable(
     primaryKey({ columns: [t.userId, t.jobId] }),
     index("notices_user_created_idx").on(t.userId, t.createdAt),
   ],
+);
+
+// 主な操作の回数（#81）。日ごと・操作ごとの数だけを持ち、だれが・どこからは記録しない（Cookie・IP・利用者 ID なし）
+export const usageCounts = pgTable(
+  "usage_counts",
+  {
+    day: date("day").notNull(),
+    name: text("name").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.name] })],
 );

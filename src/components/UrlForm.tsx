@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { track } from "../lib/track";
 import { parseVideoUrl } from "../lib/youtube-url";
 import { Toast } from "./Toast";
 
@@ -43,6 +44,7 @@ export function UrlForm({
         error?: { message?: string };
       } | null;
       if (res.ok && body?.id) {
+        track("analyze_start");
         router.push(`/analysis/${body.id}`);
         return;
       }
