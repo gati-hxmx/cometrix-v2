@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   try {
     await countUsage(getDb(), body.name);
   } catch {
-    // 数えられなくても、使う人の操作には関係ないので黙る
+    // 数えられなくても、使う人の操作には関係ないので画面には返さない（見張りが拾えるよう記録だけ残す。接続元は書かない）
+    console.error("usage: 回数を数えられませんでした");
   }
   return new Response(null, { status: 204 });
 }

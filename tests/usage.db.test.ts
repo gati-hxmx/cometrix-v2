@@ -59,6 +59,13 @@ describe.skipIf(!url)("操作の回数（Postgres、#81）", () => {
     ]);
   });
 
+  test("同時に数えても取りこぼさない", async () => {
+    const now = new Date("2026-11-30T03:00:00Z");
+    await Promise.all(Array.from({ length: 20 }, () => countUsage(db, "clip_add", now)));
+    const [row] = await db.select().from(usageCounts);
+    expect(row.count).toBe(20);
+  });
+
   test("直近の日数の合計を多い順に出す", async () => {
     const now = new Date("2026-11-30T03:00:00Z");
     await countUsage(db, "export_png", new Date("2026-10-01T03:00:00Z")); // 30 日より前

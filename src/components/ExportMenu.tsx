@@ -7,6 +7,7 @@ import { chapterText, exportFileName, markerXml, ytDlpCommand } from "../lib/exp
 import { sharePath } from "../lib/share-url";
 import type { TocEntry } from "../lib/toc";
 import { track } from "../lib/track";
+import type { UsageEvent } from "../lib/usage";
 import { Icon, type IconName } from "./Icon";
 import { peekStored } from "./UserStore";
 
@@ -105,11 +106,12 @@ export function ExportMenu({
     };
   }, [open, jobId]);
 
-  const copy = async (text: string | null, done: string) => {
+  const copy = async (text: string | null, done: string, ev?: UsageEvent) => {
     close(true);
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
+      if (ev) track(ev);
       onDone(done);
     } catch {
       onError("コピーできませんでした。");
@@ -166,12 +168,13 @@ export function ExportMenu({
 
   /** 共有リンクを作って（あればそのまま）コピーする。鍵を待つあいだもコピーの許可が切れないよう、ClipboardItem に約束を渡す。 */
   const copyShare = async () => {
+    // すでに共有中のリンクをコピーし直したときは「作った」に数えない
+    const isNew = !shareToken;
     close(true);
     const make = async () => {
       const res = await fetch(`/api/jobs/${jobId}/share`, { method: "POST" });
       if (!res.ok) throw new Error();
       const { token } = (await res.json()) as { token: string };
-      track("share_create");
       onShareToken(token);
       return new URL(sharePath(token), window.location.origin).toString();
     };
@@ -187,6 +190,7 @@ export function ExportMenu({
       } else {
         await navigator.clipboard.writeText(await make());
       }
+      if (isNew) track("share_create");
       onDone("共有リンクをコピーしました。");
     } catch {
       onError("共有リンクをコピーできませんでした。もう一度試してください。");
@@ -309,10 +313,7 @@ export function ExportMenu({
             text="目次をチャプター文でコピー"
             note="YouTube の説明欄に貼れる形"
             disabledNote={chapters ? null : "盛り上がりが2つ以上あると使えます"}
-            onClick={() => {
-              track("export_chapters");
-              void copy(chapters, "チャプター文をコピーしました。");
-            }}
+            onClick={() => copy(chapters, "チャプター文をコピーしました。", "export_chapters")}
           />
           <MenuButton
             icon="copy"
