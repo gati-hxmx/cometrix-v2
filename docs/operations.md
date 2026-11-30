@@ -9,22 +9,32 @@
 | 取得の待ち行列の詰まり（取れる状態になって 30 分以上待ち、30 分以上進まない取得） | 同上 | 5 分 | 同上 |
 | web・worker のログのエラー | 同上 | 5 分 | 新しい種類だけ（同じものは 24 時間知らせない） |
 | DB のバックアップ | VPS の `deploy/backup.sh` | 毎日 4:30 | 失敗したときだけ |
+| 主な操作の回数（#81、だれが使ったかは数えない） | VPS の `deploy/usage.sh --notify` | 毎週月曜 9:00 | 前の 7 日（月〜日）の操作ごとの回数 |
 
 ## 最初に一度だけ（オーナー、[本番への公開](deploy.md) の準備のあと）
 
 1. `/srv/cometrix/.env` に `DISCORD_WEBHOOK_URL` を入れる（GitHub の Secret と同じ URL でよい）。
-2. 台本（`monitor.sh`・`backup.sh`・`restore.sh`）は、公開のたびに release が `/srv/cometrix/` へ写します。最初の公開が済んでいれば置いてあります。
+2. 台本（`monitor.sh`・`backup.sh`・`restore.sh`・`usage.sh`）は、公開のたびに release が `/srv/cometrix/` へ写します。最初の公開が済んでいれば置いてあります。
 3. docker グループに入っているユーザー（デプロイと同じユーザー）で `crontab -e` を開き、次を足す（時刻は VPS の時刻。日本時間なら 4:30）。
 
    ```cron
    */5 * * * * /srv/cometrix/monitor.sh >> /srv/cometrix/monitor.log 2>&1
    30 4 * * * /srv/cometrix/backup.sh >> /srv/cometrix/backup.log 2>&1
+   0 9 * * 1 /srv/cometrix/usage.sh --notify >> /srv/cometrix/usage.log 2>&1
    ```
 
 4. 戻す練習を一度する：`/srv/cometrix/restore.sh --check backups/<一番新しいファイル>`。別の空の DB に戻して件数を出すだけで、本番の DB は変えません。結果（日付・件数）を #76 に書く。
 5. 知らせが届くか確かめる：`cd /srv/cometrix && TAG=$(cat current) docker compose -f compose.prod.yaml --env-file .env stop worker` で 5 分以内に「ワーカーが止まっています」が届き、同じ形で `start worker` にすると「戻りました」が届く。
 
 バックアップは VPS の中（`/srv/cometrix/backups`、14 日分）にだけあります。VPS ごと失うことに備えるなら、手元の Mac などへ定期的に写すことを #76 の続きで決めます。バックアップには利用者のメールなど個人の情報が入るので、写すときは暗号化します。
+
+## 使われ方を見る（#81）
+
+主な操作（分析を始めた・比べる配信を足した・切り抜き・画像の保存・チャプター文・書き出し・共有リンク・チャンネル登録・分析し直し・問い合わせ）を、日本時間の日ごとに回数だけ数えています（表 `usage_counts`。Cookie・IP アドレス・利用者の ID は使わない）。
+
+- 毎週月曜に前の 7 日（月〜日）の回数が Discord に届きます（上の cron）。失敗したときは「usage.sh に失敗しました」が届きます。
+- その場で見るとき：`/srv/cometrix/usage.sh 30`（昨日までの 30 日）。
+- 操作の名前の意味は `src/lib/usage.ts` の `USAGE_EVENTS`。数えたい操作を足すときは、そこに足して画面で `track()` を呼びます。
 
 ## 知らせを受けたら（incident スキル）
 

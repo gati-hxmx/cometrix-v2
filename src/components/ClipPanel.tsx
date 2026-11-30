@@ -15,6 +15,7 @@ import {
   serializeClips,
   updateClip,
 } from "../lib/clip-ranges";
+import { track } from "../lib/track";
 import { Toast } from "./Toast";
 import { useStored } from "./UserStore";
 
@@ -333,6 +334,7 @@ export function ClipPanel({
     if (!canAdd) return;
     const next = addClip(clips, { id: newId(), name: "", start: s, end: e });
     if (!next) return;
+    track("clip_add");
     setClips(next);
     setStart("");
     setEnd("");

@@ -6,6 +6,8 @@ import { clipsKey, parseClips } from "../lib/clip-ranges";
 import { chapterText, exportFileName, markerXml, ytDlpCommand } from "../lib/export";
 import { sharePath } from "../lib/share-url";
 import type { TocEntry } from "../lib/toc";
+import { track } from "../lib/track";
+import type { UsageEvent } from "../lib/usage";
 import { Icon, type IconName } from "./Icon";
 import { peekStored } from "./UserStore";
 
@@ -104,11 +106,12 @@ export function ExportMenu({
     };
   }, [open, jobId]);
 
-  const copy = async (text: string | null, done: string) => {
+  const copy = async (text: string | null, done: string, ev?: UsageEvent) => {
     close(true);
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
+      if (ev) track(ev);
       onDone(done);
     } catch {
       onError("コピーできませんでした。");
@@ -123,6 +126,7 @@ export function ExportMenu({
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = exportFileName(title, "xml");
+    track("export_xml");
     document.body.append(a);
     a.click();
     a.remove();
@@ -157,12 +161,15 @@ export function ExportMenu({
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      track("export_png");
       onDone("グラフを画像で保存しました。");
     }, "image/png");
   };
 
   /** 共有リンクを作って（あればそのまま）コピーする。鍵を待つあいだもコピーの許可が切れないよう、ClipboardItem に約束を渡す。 */
   const copyShare = async () => {
+    // すでに共有中のリンクをコピーし直したときは「作った」に数えない
+    const isNew = !shareToken;
     close(true);
     const make = async () => {
       const res = await fetch(`/api/jobs/${jobId}/share`, { method: "POST" });
@@ -183,6 +190,7 @@ export function ExportMenu({
       } else {
         await navigator.clipboard.writeText(await make());
       }
+      if (isNew) track("share_create");
       onDone("共有リンクをコピーしました。");
     } catch {
       onError("共有リンクをコピーできませんでした。もう一度試してください。");
@@ -305,7 +313,7 @@ export function ExportMenu({
             text="目次をチャプター文でコピー"
             note="YouTube の説明欄に貼れる形"
             disabledNote={chapters ? null : "盛り上がりが2つ以上あると使えます"}
-            onClick={() => copy(chapters, "チャプター文をコピーしました。")}
+            onClick={() => copy(chapters, "チャプター文をコピーしました。", "export_chapters")}
           />
           <MenuButton
             icon="copy"

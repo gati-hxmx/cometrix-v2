@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { FEEDBACK_KINDS, FEEDBACK_MAX, FEEDBACK_MIN, type FeedbackKind } from "../lib/feedback";
+import { track } from "../lib/track";
 import { chipStyle } from "./chip";
 import { Toast } from "./Toast";
 
@@ -37,6 +38,7 @@ export function FeedbackForm({
         body: JSON.stringify({ kind, message, page: from, hp_url: website }),
       });
       if (res.ok) {
+        track("feedback_sent");
         setDone(true);
         return;
       }

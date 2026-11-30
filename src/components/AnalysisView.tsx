@@ -30,6 +30,7 @@ import {
   reelTotalSec,
 } from "../lib/reel";
 import { pickPeaks } from "../lib/toc";
+import { track } from "../lib/track";
 import { BucketChart, type ChartReel } from "./BucketChart";
 import { ChatList, type Filter } from "./ChatList";
 import { ClipPanel } from "./ClipPanel";
@@ -440,6 +441,7 @@ export function AnalysisView({ id, startSec = null }: { id: string; startSec?: n
     try {
       const res = await fetch(`/api/jobs/${id}/reanalyze`, { method: "POST" });
       if (res.ok) {
+        track("reanalyze");
         setFiltered(null);
         setSeries("all");
         setState({ kind: "loading" });

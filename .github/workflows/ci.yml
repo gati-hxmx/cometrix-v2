@@ -95,7 +95,7 @@ jobs:
           marker="<!-- e2e-screenshots -->"
           body="$marker
           ### 画面写真（e2e、${SHA:0:7}）
-          通しテスト：$( [ "$RESULT" = success ] && echo '✓ 通過' || echo '✗ 失敗' )。トップと分析画面の 375・1024・1440px（6 枚）は [成果物 e2e-screenshots]($URL) にあります（14 日間）。ui-review はこれを見て確かめます。"
+          通しテスト：$( [ "$RESULT" = success ] && echo '✓ 通過' || echo '✗ 失敗' )。375・1024・1440px の画面写真は [成果物 e2e-screenshots]($URL) にあります（14 日間）。ui-review はこれを見て確かめます。"
           # 同じ PR では前のコメントを書き換えて、1 つにまとめる
           id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | tail -1)
           if [ -n "$id" ]; then
