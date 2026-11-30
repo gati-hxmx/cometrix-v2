@@ -1,5 +1,6 @@
-# ステージング確認 → 本番の段階公開 → 異常なら自動ロールバック（release スキルが見守る）。
-# 技術スタックを決めたら stack-select がデプロイ手順を書く。それまでは何もしない。
+# main の CI が通ったら、イメージを作って GHCR に置き、VPS で入れ替える（#12、docs/deploy.md）。
+# 入れ替え後のヘルスチェックに失敗したら deploy.sh が前の版に戻し、ここでは失敗として通知する。
+# VPS は1台なので、ステージングと段階公開の代わりに「入れ替え → ヘルスチェック → 戻す」で守る。
 # リポジトリ変数 AUTO_DEPLOY_ENABLED が "true" のときだけ動く。
 name: Release
 
@@ -31,10 +32,13 @@ jobs:
           EVENT: ${{ github.event_name }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
+          REF: ${{ github.ref }}
         run: |
           go=false
           if [ "$ENABLED" != "true" ]; then
             echo "::notice::リリースしません：リポジトリ変数 AUTO_DEPLOY_ENABLED が true ではありません"
+          elif [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "::notice::リリースしません：手で動かすときは main だけです（$REF）"
           elif [ "$EVENT" = "workflow_run" ] && { [ "$CONCLUSION" != "success" ] || [ "$RUN_EVENT" != "push" ]; }; then
             echo "::notice::リリースしません：main への push で CI が通っていません"
           else
@@ -43,29 +47,111 @@ jobs:
           echo "go=$go" >> "$GITHUB_OUTPUT"
 
   release:
-    name: ステージング → 段階公開
+    name: イメージを作って VPS で入れ替える
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 40
+    # VPS の秘密は main だけが読める environment に置く（docs/deploy.md）
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
-      - name: ステージングへデプロイしてスモークテスト
-        run: echo "stack-select が書く" && exit 1
-      - name: 本番へ段階公開（例：5% → 25% → 100%）、各段階で監視を確かめる
-        run: echo "stack-select が書く" && exit 1
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: main の最新でなければやめる（古い版が後から出ないように）
+        id: tip
+        run: |
+          git fetch --quiet origin main
+          if [ "$(git rev-parse origin/main)" != "$TAG" ]; then
+            echo "::notice::main にもっと新しいコミットがあるので、この版は出しません（$TAG）"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.tip.outputs.skip != 'true'
+      - uses: docker/login-action@v3
+        if: steps.tip.outputs.skip != 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: web のイメージ
+        if: steps.tip.outputs.skip != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          push: true
+          tags: ghcr.io/gati-hxmx/cometrix-v2-web:${{ env.TAG }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: worker のイメージ
+        if: steps.tip.outputs.skip != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          push: true
+          tags: ghcr.io/gati-hxmx/cometrix-v2-worker:${{ env.TAG }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,scope=worker,mode=max
+
+      - name: SSH の準備
+        if: steps.tip.outputs.skip != 'true'
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: VPS で入れ替え（失敗なら前の版に戻る）
+        if: steps.tip.outputs.skip != 'true'
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          ssh_opts=(-i ~/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes)
+          scp "${ssh_opts[@]}" deploy/compose.prod.yaml deploy/deploy.sh "$VPS_USER@$HOST:/srv/cometrix/"
+          # GHCR の読み取りはこのジョブの間だけ有効な鍵で行う（VPS に長く残る鍵を置かない）
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$VPS_USER@$HOST" \
+            "docker login ghcr.io -u '$ACTOR' --password-stdin >/dev/null && /srv/cometrix/deploy.sh '$TAG'; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"
+
+      - name: 公開した URL で確かめる
+        if: steps.tip.outputs.skip != 'true'
+        env:
+          URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          if [ -z "$URL" ]; then echo "::notice::リポジトリ変数 PRODUCTION_URL がないため、外からの確認は省きます"; exit 0; fi
+          curl -fsS --retry 5 --retry-delay 3 "$URL/api/health" | grep -q '"ok":true'
+
+      - name: 通知
+        if: steps.tip.outputs.skip != 'true'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: scripts/notify "本番に公開しました（${TAG:0:7}）。 ${{ vars.PRODUCTION_URL }}"
 
   rollback:
-    name: 失敗したらロールバックして通知
+    name: 失敗を通知する（戻すのは deploy.sh が済ませている）
     needs: release
     if: failure() && needs.release.result == 'failure'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: 直前のリリースに戻す
-        run: echo "stack-select が書く"
       - name: 通知
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          scripts/notify "本番リリースに失敗し、ロールバックしました。incident スキルで対応します。 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          scripts/notify "本番リリースに失敗しました。ヘルスチェックの失敗なら前の版に戻しています。incident スキルで対応します。 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
