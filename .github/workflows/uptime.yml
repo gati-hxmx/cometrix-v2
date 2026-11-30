@@ -1,0 +1,53 @@
+# 外からの死活の確認（#76、docs/operations.md）。VPS ごと止まったときに気づくため、GitHub から本番の
+# /api/health を 10 分ごとに見る。落ちたら Issue「本番が応答しません」を開いて Discord に知らせ、
+# 戻ったら Issue を閉じて知らせる（同じ障害で何度も知らせない）。
+# リポジトリ変数 PRODUCTION_URL がないあいだは何もしない。GitHub の定期実行は遅れることがある。
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 確かめて知らせる
+        env:
+          URL: ${{ vars.PRODUCTION_URL }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$URL" ]; then echo "::notice::PRODUCTION_URL がないので見ません"; exit 0; fi
+          title="本番が応答しません"
+          ok=0
+          for _ in 1 2 3; do
+            if curl -fsS --max-time 10 "$URL/api/health" | grep -q '"ok":true'; then ok=1; break; fi
+            sleep 20
+          done
+          open=$(gh issue list -R "$REPO" --state open --label incident --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$ok" = 1 ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" -R "$REPO" --comment "外からの確認で戻ったことを確かめました（$(date -u +%FT%TZ)）。"
+              scripts/notify "✅ 本番が戻りました。 $URL"
+            fi
+            exit 0
+          fi
+          if [ -z "$open" ]; then
+            gh issue create -R "$REPO" --title "$title" --label incident \
+              --body "外からの確認（.github/workflows/uptime.yml）で $URL/api/health が 3 回続けて応答しませんでした（$(date -u +%FT%TZ)）。incident スキルで対応します。手順は docs/operations.md。"
+            scripts/notify "⚠ 本番が応答しません（$URL）。incident スキルで対応します。"
+          fi
+          exit 1
