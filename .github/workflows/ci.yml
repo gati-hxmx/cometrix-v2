@@ -34,3 +34,72 @@ jobs:
 
       - name: scripts/check
         run: scripts/check
+
+  # 画面の通しテスト（#48・#90）。仮データの Postgres とビルド済みの web で動かし、外部にはつながない。
+  # 375・1024・1440px の画面写真を成果物にし、PR にはそのリンクをコメントする（失敗したときも撮れた分を残す）。
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: t
+          POSTGRES_DB: e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      E2E_DATABASE_URL: postgres://postgres:t@localhost:5432/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 画面写真の日本語が豆腐にならないように
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: 通しテスト
+        run: npm run test:e2e
+
+      - name: 画面写真を成果物にする
+        if: always()
+        id: shots
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: PR に画面写真のリンクを貼る
+        continue-on-error: true
+        if: always() && github.event_name == 'pull_request' && steps.shots.outputs.artifact-url != '' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          URL: ${{ steps.shots.outputs.artifact-url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ job.status }}
+        run: |
+          marker="<!-- e2e-screenshots -->"
+          body="$marker
+          ### 画面写真（e2e、${SHA:0:7}）
+          通しテスト：$( [ "$RESULT" = success ] && echo '✓ 通過' || echo '✗ 失敗' )。トップと分析画面の 375・1024・1440px（6 枚）は [成果物 e2e-screenshots]($URL) にあります（14 日間）。ui-review はこれを見て確かめます。"
+          # 同じ PR では前のコメントを書き換えて、1 つにまとめる
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | tail -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" >/dev/null
+          else
+            gh api "repos/${{ github.repository }}/issues/$PR/comments" -f body="$body" >/dev/null
+          fi
