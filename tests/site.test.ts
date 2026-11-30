@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import robots from "../src/app/robots";
 import sitemap from "../src/app/sitemap";
-import { siteOrigin } from "../src/lib/site";
+import { pageOpenGraph, SITE_DESCRIPTION, siteOrigin } from "../src/lib/site";
 
 // 検索・SNS 向けの整え（#79）
 afterEach(() => vi.unstubAllEnvs());
@@ -26,10 +26,24 @@ test("サイトの地図は、だれでも開けるページだけを絶対 URL 
   expect(urls.some((u) => /\/(s|analysis|me|api)\b/.test(u))).toBe(false);
 });
 
-test("API・マイページ・共有リンクは検索に読ませず、地図の場所を伝える", () => {
+test("API・マイページは検索に読ませず、共有リンクは SNS のために読ませ、地図の場所を伝える", () => {
   vi.stubEnv("APP_ORIGIN", "https://cometrix.example");
   const r = robots();
   const rule = Array.isArray(r.rules) ? r.rules[0] : r.rules;
-  expect(rule.disallow).toEqual(expect.arrayContaining(["/api/", "/me", "/s/"]));
+  expect(rule.disallow).toEqual(expect.arrayContaining(["/api/", "/me"]));
+  // 共有リンクは読ませる（X などがカードの絵を取りに来る）。検索から外すのはページの noindex
+  expect(rule.disallow).not.toContain("/s/");
   expect(r.sitemap).toBe("https://cometrix.example/sitemap.xml");
+});
+
+test("ページごとの SNS の題は、そのページの題と URL になる", () => {
+  const og = pageOpenGraph("使い方・よくある質問 | Cometrix", "/help", "説明");
+  expect(og).toMatchObject({
+    title: "使い方・よくある質問 | Cometrix",
+    url: "/help",
+    description: "説明",
+    siteName: "Cometrix",
+    locale: "ja_JP",
+  });
+  expect(pageOpenGraph("利用規約 | Cometrix", "/terms").description).toBe(SITE_DESCRIPTION);
 });

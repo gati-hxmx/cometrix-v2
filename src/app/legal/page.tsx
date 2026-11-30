@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { LegalPage, operatorInfo } from "../../components/LegalPage";
+import { pageOpenGraph } from "../../lib/site";
 
-export const metadata: Metadata = { title: "特定商取引法に基づく表示 | Cometrix" };
+export const metadata: Metadata = {
+  title: "特定商取引法に基づく表示 | Cometrix",
+  openGraph: pageOpenGraph("特定商取引法に基づく表示 | Cometrix", "/legal"),
+};
 export const dynamic = "force-dynamic";
 
 const LATER = "公開前に記載します";

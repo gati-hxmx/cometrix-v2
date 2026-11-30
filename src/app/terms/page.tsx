@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, operatorInfo } from "../../components/LegalPage";
+import { pageOpenGraph } from "../../lib/site";
 
-export const metadata: Metadata = { title: "利用規約 | Cometrix" };
+export const metadata: Metadata = {
+  title: "利用規約 | Cometrix",
+  openGraph: pageOpenGraph("利用規約 | Cometrix", "/terms"),
+};
 export const dynamic = "force-dynamic";
 
 /** 利用規約（#11） */

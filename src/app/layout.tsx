@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { SiteFooter } from "../components/SiteFooter";
 import { APP_COLORS } from "../lib/app-colors";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, siteOrigin } from "../lib/site";
+import { pageOpenGraph, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, siteOrigin } from "../lib/site";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
 
@@ -11,13 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin()),
   title: `${SITE_NAME}｜${SITE_TAGLINE}`,
   description: SITE_DESCRIPTION,
-  openGraph: {
-    siteName: SITE_NAME,
-    title: `${SITE_NAME}｜${SITE_TAGLINE}`,
-    description: SITE_DESCRIPTION,
-    locale: "ja_JP",
-    type: "website",
-  },
+  openGraph: pageOpenGraph(`${SITE_NAME}｜${SITE_TAGLINE}`, "/"),
   twitter: { card: "summary_large_image" },
   // ホーム画面のアイコン（#70）。マニフェストは app/manifest.ts
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },

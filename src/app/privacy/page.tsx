@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { LegalPage, operatorInfo } from "../../components/LegalPage";
+import { pageOpenGraph } from "../../lib/site";
 
-export const metadata: Metadata = { title: "プライバシーポリシー | Cometrix" };
+export const metadata: Metadata = {
+  title: "プライバシーポリシー | Cometrix",
+  openGraph: pageOpenGraph("プライバシーポリシー | Cometrix", "/privacy"),
+};
 export const dynamic = "force-dynamic";
 
 /** プライバシーポリシー（#11）。何を集め、何に使い、いつ消すか */

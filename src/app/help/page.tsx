@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "../../components/LegalPage";
+import { pageOpenGraph } from "../../lib/site";
+
+const TITLE = "使い方・よくある質問 | Cometrix";
+const DESCRIPTION =
+  "Cometrix の使い方と、よくある質問。YouTube・Twitch の配信アーカイブの URL を入れると、チャットの盛り上がりをグラフで見られます。";
 
 export const metadata: Metadata = {
-  title: "使い方・よくある質問 | Cometrix",
-  description:
-    "Cometrix の使い方と、よくある質問。YouTube・Twitch の配信アーカイブの URL を入れると、チャットの盛り上がりをグラフで見られます。",
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: pageOpenGraph(TITLE, "/help", DESCRIPTION),
 };
 
 /** 使い方・よくある質問（#79）。読み物の画面（LegalPage）と同じ形 */
@@ -36,8 +41,8 @@ export default function HelpPage() {
                 チャットを読み終わると、コメント数のグラフが出ます。山を押すと、その場面から再生します。
               </li>
               <li>
-                笑い・拍手などの反応、時刻の目次、チャットの一覧で、どこが盛り上がったかを確かめます。⋮
-                から、グラフの画像・チャプター文・共有リンクを作れます。
+                笑い・拍手などの反応、時刻の目次、チャットの一覧で、どこが盛り上がったかを確かめます。分析のタイトルの右の
+                ⋮（書き出しと共有）から、グラフの画像・チャプター文・共有リンクを作れます。
               </li>
             </ol>
           ),
@@ -63,7 +68,7 @@ export default function HelpPage() {
           title: "笑いはどう数えていますか？",
           body: (
             <p>
-              「草」「笑」、2つ以上続く「w」、「lol」「haha」、笑いの絵文字などを含むコメントを、笑いとして数えます。拍手（「888」など）やほかの反応も、種類ごとに色を分けて数えます。
+              「草」「笑」、「w」が2つ以上続くもの・最後の1つの「w」（「それなw」）、「lol」「haha」、笑いの絵文字などを含むコメントを、笑いとして数えます。拍手（「888」など）やほかの反応も、種類ごとに色を分けて数えます。
             </p>
           ),
         },
@@ -75,7 +80,7 @@ export default function HelpPage() {
           title: "ログインすると何ができますか？",
           body: (
             <p>
-              分析の履歴・メモ・切り抜きの範囲を、別の端末でも見られます。チャンネルを登録すると、新しい配信を自動で分析してお知らせします。
+              分析の履歴が残ります。メモ・切り抜きの範囲・保存した絞り込みは、別の端末でも同じものが見られます。チャンネルを登録すると、新しい配信を自動で分析し、マイページでお知らせします。
             </p>
           ),
         },

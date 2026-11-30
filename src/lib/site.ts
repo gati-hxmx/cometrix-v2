@@ -15,5 +15,20 @@ export function siteOrigin(env: string | undefined = process.env.APP_ORIGIN): st
   return "http://localhost:3000";
 }
 
+/**
+ * ページごとの SNS の題・説明（#79）。Next.js は openGraph を丸ごと置き換えるので、
+ * 子のページで title だけ書くと、トップの og:title が残る。各ページはこれを metadata.openGraph に入れる
+ */
+export function pageOpenGraph(title: string, path: string, description: string = SITE_DESCRIPTION) {
+  return {
+    siteName: SITE_NAME,
+    locale: "ja_JP",
+    type: "website",
+    title,
+    description,
+    url: path,
+  } as const;
+}
+
 /** 検索に出す、だれでも開けるページ */
 export const PUBLIC_PATHS = ["/", "/help", "/contact", "/terms", "/privacy", "/legal"] as const;
