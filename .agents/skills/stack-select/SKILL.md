@@ -19,7 +19,7 @@ description: 新しいアプリを始めるとき、要件から技術スタッ�
 8. [配色](../../../docs/design/colors.md) の変数を CSS の `:root` に書き、共通部品のフォルダ（[部品 5](../../../docs/design/components.md#5-共通部品を使い回す)）と見本帳を用意する。[デザインのルール](../../../docs/design/README.md) の「使う人」の表を、Issue から読み取れる範囲で埋める。
 9. 必要ならプロジェクト固有のスキル（業務ロジック検証など）を `.agents/skills/` に足し、`.claude/skills/` にリンクを張る。
 
-CI・CODEOWNERS・release.yml の新規作成は高リスクなので、この PR は人の承認を受けます（初回だけ）。
+CI・CODEOWNERS・release.yml の新規作成は安全装置の設定なので、escalate して人にマージを決めてもらいます（初回だけ）。
 
 ## 次に呼ぶスキル
 
