@@ -39,6 +39,8 @@ services:
       TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
       OPERATOR_NAME: ${OPERATOR_NAME:-}
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      FEEDBACK_GITHUB_TOKEN: ${FEEDBACK_GITHUB_TOKEN:-}
+      FEEDBACK_REPO: ${FEEDBACK_REPO:-}
     # nginx（同じ VPS）からだけ届くように、外には開けない。Hana は 8001 を使っている
     ports:
       - "127.0.0.1:3100:3000"
