@@ -1,7 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import { chatMessages } from "../db/schema";
-import type { Filter } from "./chat-filter";
+import { exactName, type Filter } from "./chat-filter";
 import { LAUGH_PATTERN, LAUGH_TRIM } from "./laugh";
+import { REACTIONS } from "./reactions";
 import { SPAM_LONG, SPAM_TRIM, SPAM_WINDOW_MS } from "./spam";
 
 /** 絞り込みを SQL の条件にする（matches と同じ規則。語はパラメータとして渡す）。 */
@@ -9,6 +10,16 @@ export function filterConds(f: Filter): SQL[] {
   const any = (col: typeof chatMessages.body | typeof chatMessages.author, terms: string[]) =>
     sql`(${sql.join(
       terms.map((t) => sql`strpos(lower(${col}), ${t}) > 0`),
+      sql` or `,
+    )})`;
+  const who = (terms: string[]) =>
+    sql`(${sql.join(
+      terms.map((t) => {
+        const name = exactName(t);
+        return name === null
+          ? sql`strpos(lower(${chatMessages.author}), ${t}) > 0`
+          : sql`lower(${chatMessages.author}) = ${name}`;
+      }),
       sql` or `,
     )})`;
   const re = (terms: string[]) =>
@@ -20,15 +31,22 @@ export function filterConds(f: Filter): SQL[] {
   if (f.re.length) conds.push(re(f.re));
   if (f.xre.length) conds.push(sql`not ${re(f.xre)}`);
   if (f.q.length) conds.push(any(chatMessages.body, f.q));
-  if (f.user.length) conds.push(any(chatMessages.author, f.user));
+  if (f.user.length) conds.push(who(f.user));
   if (f.xq.length) conds.push(sql`not ${any(chatMessages.body, f.xq)}`);
-  if (f.xuser.length) conds.push(sql`not ${any(chatMessages.author, f.xuser)}`);
+  if (f.xuser.length) conds.push(sql`not ${who(f.xuser)}`);
   return conds;
 }
 
 /** 笑いのコメントだけにする条件（isLaugh と同じ規則。前後の空白・改行・全角スペースを除いてから見る）。 */
 export function laughCond(): SQL {
   return sql`btrim(${chatMessages.body}, ${LAUGH_TRIM}) ~* ${LAUGH_PATTERN}`;
+}
+
+/** コメントの反応の種類（classifyReaction と同じ規則・同じ並び）。どれにも当たらなければ 'other'。 */
+export function reactionCase(): SQL {
+  const body = sql`btrim(${chatMessages.body}, ${LAUGH_TRIM})`;
+  const whens = REACTIONS.map((r) => sql`when ${body} ~* ${r.pattern} then ${r.key}`);
+  return sql`(case ${sql.join(whens, sql` `)} else 'other' end)`;
 }
 
 /** 言葉を含むコメントだけにする条件（hasTerm と同じ規則。term は normalizeKeyword 済み）。 */

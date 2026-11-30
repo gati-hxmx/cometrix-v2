@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { blockExternal } from "./helpers";
-import { clearJobs, completeJob, FIXTURE_TITLE, migrateDb, VIDEO_URL } from "./seed";
+import { eq } from "drizzle-orm";
+import { usageCounts } from "../src/db/schema";
+import { clearJobs, completeJob, FIXTURE_TITLE, migrateDb, openDb, VIDEO_URL } from "./seed";
 
 test.beforeAll(migrateDb);
 test.beforeEach(async ({ page }) => {
@@ -8,12 +10,23 @@ test.beforeEach(async ({ page }) => {
   await blockExternal(page);
 });
 
+async function analyzeCount() {
+  const { sql, db } = openDb();
+  const rows = await db.select().from(usageCounts).where(eq(usageCounts.name, "analyze_start"));
+  await sql.end();
+  return rows.reduce((n, r) => n + r.count, 0);
+}
+
 test("URL を入れる → グラフ → 棒を押す → チャット一覧・メモ", async ({ page }) => {
+  const before = await analyzeCount();
   await page.goto("/");
   await page.getByLabel("配信の URL").fill(VIDEO_URL);
   await page.getByRole("button", { name: /分析/ }).first().click();
   await page.waitForURL(/\/analysis\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop() as string;
+
+  // 分析を始めた回数が1つ増える（#81。だれが始めたかは残さない）
+  await expect.poll(analyzeCount).toBe(before + 1);
 
   // 取得ワーカーの代わりに、仮データを入れて done にする。
   await expect(page.getByRole("heading", { name: "分析中…" })).toBeVisible();

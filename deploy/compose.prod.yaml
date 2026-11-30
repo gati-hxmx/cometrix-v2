@@ -1,0 +1,61 @@
+# 本番（VPS）の構成（#12）。イメージは GitHub Actions が作って GHCR に置いたものを使い、VPS ではビルドしない。
+# 秘密の値はここに書かない。VPS の /srv/cometrix/.env（deploy/env.example を写して埋める）から読む。
+# 起動は deploy/deploy.sh が行う（TAG にイメージの版＝コミットの SHA を入れる）。
+name: cometrix
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cometrix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: cometrix
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cometrix"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ghcr.io/gati-hxmx/cometrix-v2-worker:${TAG:?set TAG}
+    command: ["npm", "run", "db:migrate"]
+    environment:
+      DATABASE_URL: postgres://cometrix:${POSTGRES_PASSWORD}@db:5432/cometrix
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    image: ghcr.io/gati-hxmx/cometrix-v2-web:${TAG:?set TAG}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://cometrix:${POSTGRES_PASSWORD}@db:5432/cometrix
+      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      TWITCH_CLIENT_ID: ${TWITCH_CLIENT_ID:-}
+      TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      FEEDBACK_GITHUB_TOKEN: ${FEEDBACK_GITHUB_TOKEN:-}
+      FEEDBACK_REPO: ${FEEDBACK_REPO:-}
+    # nginx（同じ VPS）からだけ届くように、外には開けない。Hana は 8001 を使っている
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    image: ghcr.io/gati-hxmx/cometrix-v2-worker:${TAG:?set TAG}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://cometrix:${POSTGRES_PASSWORD}@db:5432/cometrix
+      TWITCH_CLIENT_ID: ${TWITCH_CLIENT_ID:-}
+      TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  db-data:

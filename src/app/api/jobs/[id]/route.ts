@@ -20,6 +20,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       videoId: jobs.videoId,
       result: jobs.result,
       error: jobs.error,
+      // 共有リンクの鍵（#68）。この画面の ⋮ メニューで使う
+      shareToken: jobs.shareToken,
+      sharedAt: jobs.sharedAt,
       updatedAt: jobs.updatedAt,
       messagesPurgedAt: jobs.messagesPurgedAt,
     })
@@ -40,7 +43,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         ),
       );
   }
-  const { updatedAt, messagesPurgedAt, ...rest } = job;
+  const { updatedAt, sharedAt, shareToken, messagesPurgedAt, ...rest } = job;
   return Response.json({
     ...rest,
     result: done ? job.result : null,
@@ -48,5 +51,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     retryAfterSec: done || job.status === "failed" ? retryAfterSec(updatedAt) : null,
     progress: job.status === "running" ? readProgress(job.result) : null,
     messagesPurged: messagesPurgedAt !== null,
+    shareToken: sharedAt ? shareToken : null,
   });
 }

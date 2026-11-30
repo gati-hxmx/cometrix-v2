@@ -26,8 +26,7 @@ flowchart LR
   uireview -->|指摘あり| address
   uireview -->|指摘なし| gate
   review -->|指摘なし| gate[merge-gate]
-  gate -->|低・中リスク| release
-  gate -->|高リスク| escalate
+  gate -->|条件を満たす（高リスクも）| release
   release -->|異常| incident
   incident -->|修正 Issue| triage
   escalate -.->|人の判断| gate
@@ -50,7 +49,7 @@ flowchart LR
 | ui-review | 画面・操作が変わる PR | 作った側と別の AI | address、design、merge-gate |
 | address | 指摘が付いた | 作った側 | review（2往復まで、超えたら escalate） |
 | fix-ci | CI が失敗した | 作った側 | review（3回失敗で escalate） |
-| merge-gate | CI とレビューが通った | Claude Code | release、escalate |
+| merge-gate | CI とレビューが通った | Claude Code | release |
 | release | main にマージされた | Claude Code（実際のデプロイは GitHub Actions） | 終了、incident |
 | incident | 監視が異常を検知した・ロールバックが起きた | Claude Code | triage（修正 Issue） |
 | chore | 定期実行・triage から | Codex | ship |
@@ -67,7 +66,7 @@ flowchart LR
 | PR が開いた・更新された（Claude が作った PR） | Codex の自動レビュー、`@codex review` | review |
 | PR が開いた・更新された（Codex や人が作った PR） | `.github/workflows/claude-code-review.yml`（`claude/` ブランチ以外で動く） | review |
 | CI が失敗した | `.github/workflows/agent.yml`（CI 失敗時） | fix-ci |
-| 本番のエラー増加 | エラー監視から Issue を自動作成（`incident` ラベル） | incident |
+| 本番が応答しない・エラーが増えた | `.github/workflows/uptime.yml` が Issue（`incident`）を作り、VPS の `deploy/monitor.sh` とともに Discord に知らせる（[見張り](operations.md)）。自動では動かず、VPS での作業はオーナー、原因の調べと修正は Issue で Claude | incident |
 | 毎朝 | Claude Code のルーティン、または `agent.yml` の schedule | groom、`blocked` の再開 |
 | 毎週 | Claude Code のルーティン、または `agent.yml` の schedule | retro |
 | 15分ごと | `.github/workflows/watchdog.yml`（AI を使わない見張り） | 止まった PR・失敗した実行の再開（下の 5） |
@@ -86,7 +85,7 @@ flowchart LR
 
 | 止まり方 | 見張りがすること |
 | --- | --- |
-| Claude の PR で、Codex のレビューが30分以上始まらない（Codex は bot の `@codex review` に反応しない） | 人のトークン（Secret `CODEX_REQUEST_TOKEN`）で `@codex review` を頼み直す。2回で始まらなければ、Claude が代わりにレビューして進める |
+| Claude の PR で、Codex のレビューが30分以上始まらない（Codex は bot の `@codex review` に反応しない） | 人のトークン（Secret `CODEX_REQUEST_TOKEN`）で `@codex review` を頼み直す。2回で始まらなければ、Claude が代わりにレビューして進める。Codex が「利用上限（usage limit）」と返事をしているときは、頼み直さずにすぐ Claude が代わりにレビューする |
 | レビューは終わったのに、30分以上次へ進まない（指摘なしで 👍 だけのときなど） | Claude に address か merge-gate で進めてもらう（2回まで） |
 | Agent の実行がエラーや時間切れで終わった | 30分おいて1回だけ再実行する。それでも失敗したら Discord に知らせる |
 | 上のどれでも進まない | Discord に1回だけ知らせる |
@@ -94,4 +93,4 @@ flowchart LR
 - `needs-human`・`blocked` のラベルが付いた PR、下書きの PR、自動マージ待ちの PR は触りません。
 - 再開するたびに、PR に「自動の見張り」のコメント（`<!-- watchdog:… -->`）を残します。回数の上限はこのコメントで数えます。
 - 判断だけを確かめたいときは、Actions の Watchdog を手動で実行します（既定は dry-run）。
-- 止めるときは、Actions で Watchdog を「Disable workflow」にします。動いている実行も15分以内に自分で終わります。再開は「Enable workflow」のあと、手動で dry_run を外して1回実行します。
+- 止めるときは、Actions で Watchdog を「Disable workflow」にします。動いている実行も15分以内に自分で終わります。再開は「Enable workflow」のあと、手動で dry_run を外して1回実行します。**止めたままにすると、Codex が使えない間の Claude の代行レビューも動かず、PR がたまります**（2026-11-22、14日から止まっていて13本たまった）。
