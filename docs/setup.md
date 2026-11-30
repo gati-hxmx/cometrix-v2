@@ -16,7 +16,7 @@ scripts/setup-github.sh gati-hxmx/<リポジトリ名>
 これで次が設定されます。
 
 - ラベル（`agent`・`codex`・`risk:*`・`needs-human`・`blocked` など）
-- main のルール：直接 push 禁止、CI 必須、`CODEOWNERS` に載ったファイルの変更は持ち主の承認必須
+- main のルール：直接 push 禁止、CI 必須、`CODEOWNERS` に載ったファイルの変更は持ち主の承認必須（Repository admin は例外としてマージできる。例外は GitHub の画面で手で設定したもので、`scripts/setup-github.sh` を流し直すと消える）
 - 自動マージの許可、マージ後のブランチ自動削除
 
 ## 2. Codex
