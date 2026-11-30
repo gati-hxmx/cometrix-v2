@@ -20,6 +20,8 @@ description: 実装と動作確認の後、PR を作り、別の AI にレビュ
 4. レビューを依頼する。
    - Claude Code が作った PR → Codex（自動レビュー、または `@codex review` とコメント）。画面・操作の変更があれば、あわせて「ui-review スキルで画面を確かめてください」と `@codex` にコメントする
    - Codex は bot のコメントには反応しないため、レビューが始まらなくても待たずに終えてかまいません。30分たっても始まらなければ、見張り（`.github/workflows/watchdog.yml`）が人の名前で頼み直します
+   - PR に「You have reached your Codex usage limits」のコメントが付いたら（2026-W48 は 22 件中 21 件）、Codex は待たずに、同じ PR で Claude の review スキルを自分の PR 以外の担当として回す（作った本人のセッションではなく `@claude` の別実行）。PR には「Codex のレビューは未実施（利用上限）、代わりに Claude がレビュー」と1行書く（[利用上限](../../../docs/ai-collaboration.md#6-利用上限に当たったとき)）
+   - マージ後は `needs-human` ラベルが残っていないか確かめ、判断済みなら外す（W48 は 4 件がマージ後も付いたまま）
    - Codex が作った PR → Claude Code に review を依頼（`@claude` で review スキルを使うようコメント）
 
 ## 次に呼ぶスキル
