@@ -2,11 +2,17 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { SiteFooter } from "../components/SiteFooter";
 import { APP_COLORS } from "../lib/app-colors";
+import { pageOpenGraph, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, siteOrigin } from "../lib/site";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Cometrix",
+  // 外から見た URL の始まり（SNS の絵・正規の URL を絶対 URL にする、#79）
+  metadataBase: new URL(siteOrigin()),
+  title: `${SITE_NAME}｜${SITE_TAGLINE}`,
+  description: SITE_DESCRIPTION,
+  openGraph: pageOpenGraph(`${SITE_NAME}｜${SITE_TAGLINE}`, "/"),
+  twitter: { card: "summary_large_image" },
   // ホーム画面のアイコン（#70）。マニフェストは app/manifest.ts
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Cometrix", statusBarStyle: "default" },

@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import { FeedbackForm } from "../../components/FeedbackForm";
 import { Header } from "../../components/Header";
 import { operatorInfo } from "../../components/LegalPage";
+import { pageOpenGraph } from "../../lib/site";
 
-export const metadata: Metadata = { title: "お問い合わせ | Cometrix" };
+export const metadata: Metadata = {
+  title: "お問い合わせ | Cometrix",
+  openGraph: pageOpenGraph("お問い合わせ | Cometrix", "/contact"),
+};
 export const dynamic = "force-dynamic";
 
 /** 問い合わせ・不具合報告（#81）。読み物の画面と同じ幅の白い枠1つ */
