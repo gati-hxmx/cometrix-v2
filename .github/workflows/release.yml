@@ -154,4 +154,4 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          scripts/notify "本番リリースに失敗しました。ヘルスチェックの失敗なら前の版に戻しています。incident スキルで対応します。 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          scripts/notify "本番リリースに失敗しました。ヘルスチェックの失敗なら前の版に戻しています。docs/operations.md の「知らせを受けたら」で対応してください。 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

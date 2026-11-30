@@ -67,7 +67,7 @@ flowchart LR
 | PR が開いた・更新された（Claude が作った PR） | Codex の自動レビュー、`@codex review` | review |
 | PR が開いた・更新された（Codex や人が作った PR） | `.github/workflows/claude-code-review.yml`（`claude/` ブランチ以外で動く） | review |
 | CI が失敗した | `.github/workflows/agent.yml`（CI 失敗時） | fix-ci |
-| 本番のエラー増加 | エラー監視から Issue を自動作成（`incident` ラベル） | incident |
+| 本番が応答しない・エラーが増えた | `.github/workflows/uptime.yml` が Issue（`incident`）を作り、VPS の `deploy/monitor.sh` とともに Discord に知らせる（[見張り](operations.md)）。自動では動かず、VPS での作業はオーナー、原因の調べと修正は Issue で Claude | incident |
 | 毎朝 | Claude Code のルーティン、または `agent.yml` の schedule | groom、`blocked` の再開 |
 | 毎週 | Claude Code のルーティン、または `agent.yml` の schedule | retro |
 | 15分ごと | `.github/workflows/watchdog.yml`（AI を使わない見張り） | 止まった PR・失敗した実行の再開（下の 5） |

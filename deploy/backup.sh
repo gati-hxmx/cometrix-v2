@@ -24,13 +24,14 @@ fail() {
       "$url" >/dev/null
   fi
 }
-trap fail ERR
+# 失敗したら知らせて、そこで止める（古いバックアップを消す手前まで進ませない）
+trap 'fail; exit 1' ERR
 
 docker compose -f compose.prod.yaml --env-file .env exec -T db \
   pg_dump -U cometrix -d cometrix --no-owner --clean --if-exists | gzip -9 > "$out.tmp"
-# 空や壊れたファイルを残さない
+# 壊れた・途中で切れたファイルを残さない（pg_dump は最後に完了の行を書く）
 gzip -t "$out.tmp"
-[ "$(gzip -dc "$out.tmp" | head -c 100 | wc -c)" -gt 0 ]
+gzip -dc "$out.tmp" | tail -n 5 | grep -q 'PostgreSQL database dump complete'
 mv "$out.tmp" "$out"
 chmod 600 "$out"
 find backups -name 'cometrix-*.sql.gz' -mtime +"$KEEP_DAYS" -delete

@@ -28,7 +28,7 @@ else
 fi
 [[ "$target" =~ ^[0-9a-f]{7,40}$ ]] || { echo "TAG の形が違います: $target" >&2; exit 1; }
 
-# web が DB まで届き、worker が動いているか。最大でおよそ 2 分待つ
+# web が DB まで届き、worker が動いているか。30 回まで確かめる（最大で数分）
 healthy() {
   local body
   for _ in $(seq 1 30); do
