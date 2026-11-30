@@ -7,6 +7,7 @@ import {
   reactionName,
   sharePercent,
 } from "../lib/reactions";
+import { chipStyle } from "./chip";
 
 /**
  * 反応の種類の札（#62、案 K）。「すべて」と6つの種類を並べ、押した種類をグラフの棒のいちばん下に置いて浮かせる。
@@ -23,23 +24,7 @@ export function ReactionChips({
   onFocus: (k: ReactionKey | null) => void;
 }) {
   const all = totals ? Object.values(totals).reduce((s, n) => s + n, 0) : 0;
-  const chip = (on: boolean) =>
-    ({
-      display: "inline-flex",
-      alignItems: "center",
-      gap: 6,
-      minHeight: 44,
-      padding: "0 12px",
-      borderRadius: 999,
-      border: `1px solid ${on ? "var(--accent-line)" : "var(--line)"}`,
-      background: on ? "var(--accent-weak)" : "var(--surface)",
-      color: on ? "var(--accent-dark)" : focus ? "var(--muted)" : "var(--text)",
-      font: "inherit",
-      fontSize: 14,
-      fontWeight: 700,
-      whiteSpace: "nowrap",
-      cursor: "pointer",
-    }) as const;
+  const chip = (on: boolean) => chipStyle(on, focus !== null);
   return (
     <div style={{ marginTop: 8 }}>
       <fieldset

@@ -101,3 +101,13 @@ LINE にしたい場合は、LINE Notify が 2025年3月に終了しているた
 ## 10. 本番（VPS）への公開（#12）
 
 手順は [本番への公開](deploy.md) にまとめています。
+
+## 11. お問い合わせフォーム（#81）
+
+`/contact` から送られた内容は、GitHub の Issue（ラベル `feedback`）になります。本文のメールアドレス・電話番号は伏せてから送ります。
+
+1. GitHub の [Fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) を作る。対象のリポジトリは `gati-hxmx/cometrix-v2` だけ、権限は「Issues：Read and write」だけ。期限は 1 年にし、切れる前に作り直す。
+2. VPS の `/srv/cometrix/.env` に `FEEDBACK_GITHUB_TOKEN=` として入れる（`FEEDBACK_REPO` は空なら `gati-hxmx/cometrix-v2`）。
+3. web を入れ直す（`deploy.sh` を流すか、`docker compose -f compose.prod.yaml up -d web`）。
+
+入れないあいだは、フォームで送ると「今は受け付けられません。下の連絡先のメールでお送りください」と出ます。

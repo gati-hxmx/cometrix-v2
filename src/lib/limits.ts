@@ -18,10 +18,11 @@ const hits = new Map<string, number[]>();
 export function checkRate(
   key: string,
   now = Date.now(),
+  limit: { max: number; windowMs: number } = { max: rateMax(), windowMs: rateWindowMs() },
 ): { ok: true } | { ok: false; retryAfterSec: number } {
-  const windowMs = rateWindowMs();
+  const { windowMs } = limit;
   const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (recent.length >= rateMax()) {
+  if (recent.length >= limit.max) {
     hits.set(key, recent);
     return {
       ok: false,
