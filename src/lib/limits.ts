@@ -12,7 +12,8 @@ const rateWindowMs = () => intEnv("RATE_LIMIT_WINDOW_SEC", 60) * 1000;
 
 export const BUSY_MESSAGE = "混んでいます。少し待ってからもう一度お試しください。";
 
-const hits = new Map<string, number[]>();
+// 鍵ごとに、数えた時刻と窓の長さ（掃除のときに、その鍵の窓で古いかを決める）
+const hits = new Map<string, { windowMs: number; times: number[] }>();
 
 /** 接続元ごとの連打の制限（メモリ内の窓）。通してよければ ok、断るときは待つ秒数を返す。 */
 export function checkRate(
@@ -21,18 +22,18 @@ export function checkRate(
   limit: { max: number; windowMs: number } = { max: rateMax(), windowMs: rateWindowMs() },
 ): { ok: true } | { ok: false; retryAfterSec: number } {
   const { windowMs } = limit;
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  const recent = (hits.get(key)?.times ?? []).filter((t) => now - t < windowMs);
   if (recent.length >= limit.max) {
-    hits.set(key, recent);
+    hits.set(key, { windowMs, times: recent });
     return {
       ok: false,
       retryAfterSec: Math.max(1, Math.ceil((recent[0] + windowMs - now) / 1000)),
     };
   }
   recent.push(now);
-  hits.set(key, recent);
+  hits.set(key, { windowMs, times: recent });
   if (hits.size > 10_000) {
-    for (const [k, v] of hits) if (v.every((t) => now - t >= windowMs)) hits.delete(k);
+    for (const [k, v] of hits) if (v.times.every((t) => now - t >= v.windowMs)) hits.delete(k);
   }
   return { ok: true };
 }

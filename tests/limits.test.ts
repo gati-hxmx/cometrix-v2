@@ -164,3 +164,15 @@ describe("分析し直しの API（#77）", () => {
     expect(reanalyze).toHaveBeenCalledTimes(10);
   });
 });
+
+describe("窓の長さが違う鍵を混ぜても", () => {
+  beforeEach(() => resetRateLimits());
+  test("短い窓の呼び出しで、長い窓の数が消えない", () => {
+    const hour = { max: 1, windowMs: 3_600_000 };
+    expect(checkRate("long", 0, hour).ok).toBe(true);
+    // 鍵を 1 万件こえて増やし、短い窓（既定）で掃除させる
+    for (let i = 0; i < 10_001; i++) checkRate(`short-${i}`, 1_000);
+    checkRate("trigger", 120_000);
+    expect(checkRate("long", 120_000, hour).ok).toBe(false);
+  });
+});

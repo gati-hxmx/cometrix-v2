@@ -13,7 +13,7 @@ describe("parseFeedback", () => {
     });
     expect(r).toEqual({
       ok: true,
-      value: { kind: "bug", message: "グラフが出ません", page: "/analysis/abc" },
+      value: { kind: "bug", message: "グラフが出ません", page: "/analysis/…" },
     });
   });
   test("知らない種類・短すぎる・長すぎる内容は断る", () => {
@@ -31,6 +31,10 @@ describe("parseFeedback", () => {
     expect(page("/a<script>")).toBeNull();
     expect(page(123)).toBeNull();
     expect(page("/compare")).toBe("/compare");
+    // 共有リンクの鍵や分析・チャンネルの ID は公開の Issue に出さない
+    expect(page("/s/abc123")).toBe("/s/…");
+    expect(page("/analysis/0b6f-11")).toBe("/analysis/…");
+    expect(page("/channel/youtube/UCxxx")).toBe("/channel/…");
   });
 });
 
@@ -47,19 +51,57 @@ describe("redact と buildIssue", () => {
       "https://youtu.be/aaaaaaaaaaa の 1:23:45 で止まる",
     );
   });
+  test("全角・長音・かっこ・点の区切りや +81 の電話番号、全角の＠も伏せる", () => {
+    for (const s of [
+      "０９０－１２３４－５６７８",
+      "090ー1234ー5678",
+      "090−1234−5678",
+      "(03)1234-5678",
+      "03(1234)5678",
+      "090.1234.5678",
+      "+81(0)90-1234-5678",
+      "0312345678",
+    ]) {
+      expect(redact(`電話は ${s} です`)).toBe("電話は ［電話番号は伏せました］ です");
+    }
+    expect(redact("taro＠example.com")).toBe("［メールアドレスは伏せました］");
+  });
+  test("数字を含む URL・動画の ID・時刻・日付は伏せない", () => {
+    for (const s of [
+      "youtu.be/abc-0123456789",
+      "https://youtu.be/x?t=0123456789",
+      "twitch.tv/videos/0123 4567",
+      "1:02:03 で止まる",
+      "2026 0101 1200",
+      "2026-11-30 12:00",
+    ]) {
+      expect(redact(s)).toBe(s);
+    }
+  });
   test("題は種類と1行目、本文はコードの枠の中。ラベルは feedback", () => {
     const issue = buildIssue({
       kind: "bug",
       message: "\n@someone 見て\n```\n## 見出し\nmail: a@b.jp",
       page: "/analysis/x",
     });
-    expect(issue.title).toBe("［うまく動かない］@someone 見て");
+    expect(issue.title).toBe("［うまく動かない］＠someone 見て");
     expect(issue.labels).toEqual(["feedback"]);
     expect(issue.body).toContain("- 送った画面：`/analysis/x`");
     expect(issue.body).not.toContain("a@b.jp");
     // 枠を閉じる ``` を中に入れさせない（枠の外に出て @ の呼び出しが効くのを防ぐ）
     expect(issue.body.match(/```/g)).toHaveLength(2);
     expect(issue.body.trimEnd().endsWith("```")).toBe(true);
+  });
+  test("題の # は全角にし、絵文字を途中で切らない", () => {
+    expect(buildIssue({ kind: "idea", message: "#12 みたいに", page: null }).title).toBe(
+      "［こうしてほしい］＃12 みたいに",
+    );
+    const title = buildIssue({
+      kind: "other",
+      message: `${"あ".repeat(39)}😀😀`,
+      page: null,
+    }).title;
+    expect(title).toBe(`［そのほか］${"あ".repeat(39)}😀…`);
   });
   test("長い1行目は 40 文字で切る", () => {
     expect(buildIssue({ kind: "other", message: "あ".repeat(50), page: null }).title).toBe(
@@ -148,7 +190,7 @@ describe("POST /api/feedback", () => {
     expect((await res.json()).error).toBe("内容を書いてください。");
   });
   test("見えない欄が埋まっていたら、届いたふりをして送らない", async () => {
-    const res = await post({ kind: "bug", message: "グラフが出ません", website: "http://spam" });
+    const res = await post({ kind: "bug", message: "グラフが出ません", hp_url: "http://spam" });
     expect(res.status).toBe(200);
     expect(sent).toHaveLength(0);
   });
@@ -159,6 +201,41 @@ describe("POST /api/feedback", () => {
     expect(
       (await post({ kind: "idea", message: "別の人の要望" }, undefined, "5.6.7.8")).status,
     ).toBe(200);
+  });
+  test("送る中身のメールアドレス・電話番号は伏せてある", async () => {
+    await post({ kind: "bug", message: "返事は a@b.jp か 090-1234-5678 へ" });
+    const body = (sent[0] as { body: string }).body;
+    expect(body).not.toContain("a@b.jp");
+    expect(body).not.toContain("090-1234-5678");
+  });
+  test("おかしな中身・見えない欄は、連打の数に入れない", async () => {
+    for (let i = 0; i < 6; i++) await post({ kind: "x", message: "だめな種類" });
+    for (let i = 0; i < 6; i++) await post({ kind: "bug", message: "機械", hp_url: "x" });
+    expect((await post({ kind: "idea", message: "ちゃんとした要望" })).status).toBe(200);
+  });
+  test("429 には待つ秒数を付ける", async () => {
+    for (let i = 0; i < 5; i++) await post({ kind: "idea", message: `要望その${i}` });
+    const res = await post({ kind: "idea", message: "要望その6" });
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(3000);
+  });
+  test("全体で1日30件を超えたら、接続元が違っても断る", async () => {
+    for (let i = 0; i < 30; i++) {
+      expect(
+        (await post({ kind: "idea", message: `要望その${i}` }, undefined, `10.0.${i}.1`)).status,
+      ).toBe(200);
+    }
+    expect(
+      (await post({ kind: "idea", message: "31件目の要望" }, undefined, "10.9.9.9")).status,
+    ).toBe(429);
+  });
+  test("GitHub が断ったら 503", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({ kind: "bug", message: "グラフが出ません" });
+    expect(res.status).toBe(503);
+    // 記録にはトークンも本文も書かない
+    expect(JSON.stringify(err.mock.calls)).not.toMatch(/t0k|グラフ/);
+    err.mockRestore();
   });
   test("トークンが無いときは 503 で、メールを案内する", async () => {
     vi.stubEnv("FEEDBACK_GITHUB_TOKEN", "");

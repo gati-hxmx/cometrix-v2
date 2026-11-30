@@ -1,29 +1,26 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FEEDBACK_KINDS, FEEDBACK_MAX, FEEDBACK_MIN, type FeedbackKind } from "../lib/feedback";
 import { chipStyle } from "./chip";
 import { Toast } from "./Toast";
 
 /** 問い合わせ・不具合報告のフォーム（#81）。種類はチップで選び、内容だけを書く */
-export function FeedbackForm() {
+export function FeedbackForm({
+  from,
+  hasEmail,
+}: {
+  /** どの画面から開いたか（一番下のリンクが ?from= で添える）。サーバーで道筋だけに直す */
+  from: string | null;
+  /** 連絡先のメールが出ているか。送れないときの案内を変える */
+  hasEmail: boolean;
+}) {
   // いちばん多い「うまく動かない」を最初から選んでおく（部品 2-2）
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [message, setMessage] = useState("");
-  const [page, setPage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  // どの画面から来たか（このサイトの中から来たときだけ、道筋を添える）
-  useEffect(() => {
-    try {
-      const ref = new URL(document.referrer);
-      if (ref.origin === location.origin && ref.pathname !== "/contact") setPage(ref.pathname);
-    } catch {
-      // 直接開いたときは添えない
-    }
-  }, []);
 
   const length = message.trim().length;
   const canSubmit = !busy && length >= FEEDBACK_MIN && length <= FEEDBACK_MAX;
@@ -31,20 +28,24 @@ export function FeedbackForm() {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canSubmit) return;
-    const website = new FormData(e.currentTarget).get("website");
+    const website = new FormData(e.currentTarget).get("hp_url");
     setBusy(true);
     try {
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind, message, page, website }),
+        body: JSON.stringify({ kind, message, page: from, hp_url: website }),
       });
       if (res.ok) {
         setDone(true);
         return;
       }
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      setToast(body?.error ?? "送れませんでした。もう一度お試しください。");
+      setToast(
+        res.status === 503 && !hasEmail
+          ? "今は受け付けられません。時間をおいてからお試しください。"
+          : (body?.error ?? "送れませんでした。もう一度お試しください。"),
+      );
     } catch {
       setToast("通信できませんでした。もう一度お試しください。");
     } finally {
@@ -56,9 +57,6 @@ export function FeedbackForm() {
     return (
       <div role="status">
         <p style={{ margin: 0, fontWeight: 700 }}>届きました。ありがとうございます。</p>
-        <p style={{ margin: "4px 0 0", color: "var(--muted)" }}>
-          いただいた内容は、直す・作る順番を決めるのに使います。
-        </p>
         <Link href="/" style={plainButton}>
           トップへ
         </Link>
@@ -117,15 +115,16 @@ export function FeedbackForm() {
         id="feedback-count"
         style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: 13, textAlign: "right" }}
       >
-        {message.length.toLocaleString("ja-JP")} / {FEEDBACK_MAX.toLocaleString("ja-JP")} 文字
+        {length > 0 && length < FEEDBACK_MIN && `あと ${FEEDBACK_MIN - length} 文字で送れます・`}
+        {length.toLocaleString("ja-JP")} / {FEEDBACK_MAX.toLocaleString("ja-JP")} 文字
       </p>
 
       {/* 人には見えない欄（機械の送りつけを見分ける）。読み上げにも Tab にも出さない */}
       <input
         type="text"
-        name="website"
+        name="hp_url"
         tabIndex={-1}
-        autoComplete="off"
+        autoComplete="new-password"
         aria-hidden
         style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }}
       />
