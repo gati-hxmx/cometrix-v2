@@ -124,7 +124,7 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           ssh_opts=(-i ~/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes)
-          scp "${ssh_opts[@]}" deploy/compose.prod.yaml deploy/deploy.sh "$VPS_USER@$HOST:/srv/cometrix/"
+          scp "${ssh_opts[@]}" deploy/compose.prod.yaml deploy/deploy.sh deploy/monitor.sh deploy/backup.sh deploy/restore.sh "$VPS_USER@$HOST:/srv/cometrix/"
           # GHCR の読み取りはこのジョブの間だけ有効な鍵で行う（VPS に長く残る鍵を置かない）
           printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$VPS_USER@$HOST" \
             "docker login ghcr.io -u '$ACTOR' --password-stdin >/dev/null && /srv/cometrix/deploy.sh '$TAG'; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"
@@ -154,4 +154,4 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          scripts/notify "本番リリースに失敗しました。ヘルスチェックの失敗なら前の版に戻しています。incident スキルで対応します。 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          scripts/notify "本番リリースに失敗しました。ヘルスチェックの失敗なら前の版に戻しています。docs/operations.md の「知らせを受けたら」で対応してください。 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
