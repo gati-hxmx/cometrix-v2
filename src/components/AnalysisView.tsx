@@ -93,6 +93,7 @@ type Job = {
   progress?: FetchProgress | null;
   /** done／failed のとき、あと何秒で分析し直せるか（#99）。 */
   retryAfterSec?: number | null;
+  messagesPurged?: boolean;
   /** 共有リンクの鍵（#68）。共有していなければ null */
   shareToken?: string | null;
 };
@@ -231,6 +232,8 @@ export function AnalysisView({ id, startSec = null }: { id: string; startSec?: n
   const playerBox = useRef<HTMLDivElement>(null);
   const closeToast = useCallback(() => setToast(null), []);
   const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
+  // 古い分析の掃除（#50）でコメント本文を消した分析。保存済みの集計だけでグラフを描く。
+  const purged = state.kind === "job" && state.job.messagesPurged === true;
   // 保存した絞り込みの呼び出し（#67）
   const [preset, setPreset] = useState<{ filter: Filter; n: number } | null>(null);
   // 共有リンクの鍵（#68）。読み込んだ値から始め、⋮ メニューで作る・やめると入れ替える
@@ -282,14 +285,14 @@ export function AnalysisView({ id, startSec = null }: { id: string; startSec?: n
   const [reactRows, setReactRows] = useState<ReactionBucket[] | null>(null);
   const [reactError, setReactError] = useState(false);
   const [reactTry, setReactTry] = useState(0);
-  const laugh = series === "laugh";
+  const laugh = series === "laugh" && !purged;
   // コメントした人の数（同じ人の連投は1人。#55）。
   const users = series === "users";
   const [terms, setTerms] = useState<string[]>([]);
   // 言葉ごとの数（読み込めたものだけ）。言葉を外しても、同じ言葉を足し直したときに使い回す。
   const [termData, setTermData] = useState<Record<string, Bucket[]>>({});
   const [spamMode, setSpamMode] = useState<"on" | "off">("on");
-  const spam = spamMode === "on";
+  const spam = spamMode === "on" && !purged;
   const onFilter = useCallback((f: Filter) => setFilter(f), []);
   const getTime = useCallback(() => player.current?.getTime() ?? 0, []);
   const filtering = isFiltering(filter);
@@ -346,7 +349,7 @@ export function AnalysisView({ id, startSec = null }: { id: string; startSec?: n
     };
   }, [isDone, id]);
   // 反応の種類ごとの数（#62）。「すべて」の名札と「反応」の積み上げに使う。絞り込み・スパム除外はグラフと同じ。
-  const wantReactions = isDone && (series === "all" || reactions);
+  const wantReactions = isDone && !purged && (series === "all" || reactions);
   // biome-ignore lint/correctness/useExhaustiveDependencies: reactTry は［もう一度］で読み直す合図
   useEffect(() => {
     if (!wantReactions) return;
@@ -873,7 +876,7 @@ export function AnalysisView({ id, startSec = null }: { id: string; startSec?: n
                     />
                   </div>
                 )}
-                {done?.result && !reel && (
+                {done?.result && !reel && !purged && (
                   <div
                     style={{
                       marginLeft: "auto",
@@ -989,7 +992,7 @@ export function AnalysisView({ id, startSec = null }: { id: string; startSec?: n
               {reactions && (
                 <ReactionChips totals={reactTotals} focus={reactFocus} onFocus={setReactFocus} />
               )}
-              {done?.result && (
+              {done?.result && !purged && (
                 <KeywordLines items={keywordItems} total={total} onChange={setTerms} />
               )}
             </section>
@@ -1066,28 +1069,34 @@ export function AnalysisView({ id, startSec = null }: { id: string; startSec?: n
                 className="chat-list-wrap"
                 hidden={tab !== "chat"}
               >
-                <ChatList
-                  jobId={id}
-                  getTime={getTime}
-                  onSeek={seek}
-                  onFilter={onFilter}
-                  onError={setToast}
-                  hasDonations={donations.length > 0}
-                  preset={preset ?? undefined}
-                  top={
-                    <SavedFilters
-                      filter={filter}
-                      terms={terms}
-                      onApply={(s) => {
-                        setPreset((p) => ({ filter: s.filter, n: (p?.n ?? 0) + 1 }));
-                        setTerms(s.terms);
-                      }}
-                      onDone={pushNote}
-                      onUndoable={pushNote}
-                      onError={setToast}
-                    />
-                  }
-                />
+                {purged ? (
+                  <p role="status" style={{ margin: 0, padding: 16, color: "var(--muted)" }}>
+                    古いため、コメントの本文は整理しました。コメント数のグラフは見られます。本文も見るときは「もう一度分析する」で取り直せます。
+                  </p>
+                ) : (
+                  <ChatList
+                    jobId={id}
+                    getTime={getTime}
+                    onSeek={seek}
+                    onFilter={onFilter}
+                    onError={setToast}
+                    hasDonations={donations.length > 0}
+                    preset={preset ?? undefined}
+                    top={
+                      <SavedFilters
+                        filter={filter}
+                        terms={terms}
+                        onApply={(s) => {
+                          setPreset((p) => ({ filter: s.filter, n: (p?.n ?? 0) + 1 }));
+                          setTerms(s.terms);
+                        }}
+                        onDone={pushNote}
+                        onUndoable={pushNote}
+                        onError={setToast}
+                      />
+                    }
+                  />
+                )}
               </div>
               <div
                 role="tabpanel"

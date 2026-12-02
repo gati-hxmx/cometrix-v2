@@ -1,5 +1,6 @@
 import { connect } from "../db/client";
 import { checkChannel, dueChannels } from "../lib/channel-follow-db";
+import { parsePurgeDays, purgeStale } from "../lib/purge";
 import { channelLister } from "./channel-list";
 import { type ChatFetcher, fetchWithYtDlp } from "./fetch-chat";
 import { pickInterval } from "./interval";
@@ -16,12 +17,23 @@ const fetchChat: ChatFetcher = (videoId, url, platform, onProgress, resume) =>
 const { db } = connect();
 console.log("worker started");
 
+const PURGE_EVERY_MS = 24 * 60 * 60 * 1000;
+const purgeDays = parsePurgeDays(process.env.PURGE_AFTER_DAYS);
+if (purgeDays === null)
+  console.error("PURGE_AFTER_DAYS が不正（1以上の整数）なので、古い分析の掃除はしません");
+
 let idle = 0;
 let lastReap = 0;
+let lastPurge = 0;
 let lastChannels = 0;
 const lister = channelLister();
 for (;;) {
   try {
+    if (purgeDays !== null && Date.now() - lastPurge > PURGE_EVERY_MS) {
+      lastPurge = Date.now();
+      const n = await purgeStale(db, { days: purgeDays });
+      console.log(`purged messages of ${n} analyses (older than ${purgeDays} days)`);
+    }
     if (Date.now() - lastReap > 60_000) {
       await reapStale(db);
       lastReap = Date.now();
